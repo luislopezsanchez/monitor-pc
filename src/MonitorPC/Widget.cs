@@ -193,6 +193,15 @@ sealed class Widget : Window
     readonly StackPanel _semanaCaja = new();
     readonly StackPanel _todo = new();
     DateTime _semanaLeida;
+    // Diagnóstico dentro del widget: sustituye al contenido de la pestaña mientras está abierto.
+    bool _verDiag;
+    string _diagFirma = "";
+    readonly StackPanel _diag = new();
+    Border _diagBorde = null!, _contenido = null!;
+    UniformGrid _hechos = null!;
+    readonly TextBlock _equipo = new() { FontSize = 10.5, Foreground = Tema.Suave, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 8) };
+    readonly TextBlock _panelTxt = new() { Text = "Historial y ajustes", FontSize = 11.5, Foreground = Tema.Texto };
+    bool _franjaSensores;
     readonly Border _piePunto = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
     List<Hallazgo> _hallazgos = [];
     // Franja bajo la barra: solo aparece cuando hay un aviso y el widget está reducido.
@@ -210,12 +219,12 @@ sealed class Widget : Window
 
         // Barra compacta
         var barra = new StackPanel { Orientation = Orientation.Horizontal, Height = 30, Margin = new Thickness(26, 4, 5, 4) };
-        _orbe.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => _c.AbrirPanel("Diagnóstico")); };
+        _orbe.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(Diagnostico); };
 
         foreach (var (clave, nombre, ancho) in Mods)
         {
             var s = new Segmento(nombre, ancho);
-            s.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => { if (clave == "bat") _c.AbrirPanel("Resumen"); else Pestana(clave); }); };
+            s.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => { if (clave != "bat") Pestana(clave); }); };
             _seg[clave] = s;
             // Separador vertical fino entre valores, como divisor.
             var sep = new Border { Width = 1, Height = 18, Background = Tema.Alfa(Tema.Texto, 40), Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -255,9 +264,9 @@ sealed class Widget : Window
         DockPanel.SetDock(_avIr, Dock.Right); DockPanel.SetDock(_avTitulo, Dock.Left);
         avDock.Children.Add(_avIr); avDock.Children.Add(_avTitulo); avDock.Children.Add(_avDatos);
         _aviso = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 0, 0, 11), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Child = avDock };
-        _aviso.MouseLeftButtonDown += (_, e) => { e.Handled = true; _c.AbrirPanel("Diagnóstico"); };
+        _aviso.MouseLeftButtonDown += (_, e) => { e.Handled = true; Diagnostico(); };
 
-        var hechos = new UniformGrid { Columns = 4 };
+        var hechos = _hechos = new UniformGrid { Columns = 4 };
         for (int i = 0; i < 4; i++)
         {
             _hNombre[i] = new TextBlock { FontSize = 10, Foreground = Tema.Suave };
@@ -272,25 +281,26 @@ sealed class Widget : Window
         _semanaCaja.Children.Add(new TextBlock { Text = "ÚLTIMOS 7 DÍAS", FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave, Margin = new Thickness(0, 10, 0, 3) });
         _semanaCaja.Children.Add(_semana);
         var cont = new StackPanel();
-        cont.Children.Add(_aviso); cont.Children.Add(hechos); cont.Children.Add(_graf); cont.Children.Add(_leyenda);
+        cont.Children.Add(_equipo); cont.Children.Add(_aviso); cont.Children.Add(hechos); cont.Children.Add(_graf); cont.Children.Add(_leyenda);
         cont.Children.Add(_hilosCaja); cont.Children.Add(_subtitulo); cont.Children.Add(_discos);
         for (int i = 0; i < _filas.Length; i++) { _filas[i] = new FilaLista(); cont.Children.Add(_filas[i]); }
-        cont.Children.Add(_semanaCaja);        var contenido = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(0, 0, 12, 12), Padding = new Thickness(12, 10, 12, 10), Child = cont };
+        cont.Children.Add(_semanaCaja);        var contenido = _contenido = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(0, 0, 12, 12), Padding = new Thickness(12, 10, 12, 10), Child = cont };
+        _diagBorde = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10, 12, 10), Child = _diag, Visibility = Visibility.Collapsed };
 
         _pieTexto = new TextBlock { FontSize = 11.5, Foreground = Tema.Suave, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         var panel = new Border
         {
             Background = Tema.Tarjeta, BorderBrush = Tema.Borde, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 3, 10, 3), Cursor = Cursors.Hand,
-            Child = new TextBlock { Text = "Panel completo", FontSize = 11.5, Foreground = Tema.Texto },
+            Child = _panelTxt,
         };
         panel.MouseEnter += (_, _) => panel.Background = Tema.Pista;
         panel.MouseLeave += (_, _) => panel.Background = Tema.Tarjeta;
-        panel.MouseLeftButtonDown += (_, e) => { e.Handled = true; _c.AbrirPanel(_c.Config.Pestana); };
+        panel.MouseLeftButtonDown += (_, e) => { e.Handled = true; _c.AbrirPanel("Historial"); };
         var pie = new DockPanel { Margin = new Thickness(6, 8, 2, 2) };
         DockPanel.SetDock(panel, Dock.Right); DockPanel.SetDock(_piePunto, Dock.Left);
         pie.Children.Add(panel); pie.Children.Add(_piePunto); pie.Children.Add(_pieTexto);
 
-        _detalle.Children.Add(_tabs); _detalle.Children.Add(contenido); _detalle.Children.Add(pie);
+        _detalle.Children.Add(_tabs); _detalle.Children.Add(contenido); _detalle.Children.Add(_diagBorde); _detalle.Children.Add(pie);
 
         var frDock = new DockPanel();
         DockPanel.SetDock(_frIr, Dock.Right); DockPanel.SetDock(_frTitulo, Dock.Left);
@@ -302,7 +312,7 @@ sealed class Widget : Window
         };
         // Mismo ancho que la barra: un texto largo no debe ensanchar el widget.
         _franja.SetBinding(WidthProperty, new System.Windows.Data.Binding("ActualWidth") { Source = barra });
-        _franja.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => _c.AbrirPanel("Diagnóstico")); };
+        _franja.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => { if (_franjaSensores) _c.ReiniciarComoAdmin(); else Diagnostico(); }); };
 
         _todo.Children.Add(barra); _todo.Children.Add(_franja); _todo.Children.Add(_detalle);
         _marco = new Border { BorderThickness = new Thickness(1), BorderBrush = Tema.Borde, Child = _todo };
@@ -384,8 +394,18 @@ sealed class Widget : Window
         else { Encajar(); _c.Config.X = Left; _c.Config.Y = Top; _c.Config.Guardar(); }
     }
 
+    /// <summary>Abre el diagnóstico dentro del widget (o lo cierra si ya estaba abierto).</summary>
+    public void Diagnostico()
+    {
+        _verDiag = !(_verDiag && _c.Config.Ampliado);
+        _c.Config.Ampliado = true;
+        _diagFirma = "";
+        _c.AplicarConfig();
+    }
+
     public void Ampliar(bool si)
     {
+        if (!si) _verDiag = false;
         _c.Config.Ampliado = si;
         _c.AplicarConfig();
     }
@@ -393,7 +413,7 @@ sealed class Widget : Window
     public void Pestana(string clave)
     {
         if (!_tab.ContainsKey(clave)) return;
-        _c.Config.Pestana = clave; _c.Config.Ampliado = true;
+        _c.Config.Pestana = clave; _c.Config.Ampliado = true; _verDiag = false;
         _c.AplicarConfig();
     }
 
@@ -456,7 +476,7 @@ sealed class Widget : Window
         _orbe.ToolTip = (s.CpuTemp == null ? "Temperatura de la CPU: " + s.MotivoSensorCpu.ToLowerInvariant() : "Temperatura de la CPU")
             + (_hallazgos.Count > 0 ? $"\n{_hallazgos.Count} {(_hallazgos.Count == 1 ? "aviso" : "avisos")}: {_hallazgos[0].Corto}" : "\nTodo en orden") + "\nClic: ver diagnóstico";
         string tab = cfg.Pestana;
-        foreach (var (clave, seg) in _seg) seg.Activo(cfg.Ampliado && clave == tab);
+        foreach (var (clave, seg) in _seg) seg.Activo(cfg.Ampliado && !_verDiag && clave == tab);
 
         _seg["cpu"].Poner(s.CpuUso is double cu ? $"{cu:0}%" : "–", "", s.CpuUso, N("cpu"));
         _seg["ram"].Poner($"{s.RamPorc:0}%", "", s.RamPorc, N("ram"));
@@ -473,8 +493,11 @@ sealed class Widget : Window
         _tab["gpu"].Anillo.Fijar(s.Gpu?.Uso, N("gpu"), s.Gpu?.Uso is double a2 ? $"{a2:0}%" : "–");
         _tab["disco"].Anillo.Fijar(s.VolumenSistema?.PorcUsado, N("disco"), s.VolumenSistema is { } a3 ? $"{a3.PorcUsado:0}%" : "–");
         _tab["red"].Anillo.Fijar(100 * (s.RedBajada ?? 0) / maxRed, Nivel.Normal, "⇅");
-        foreach (var (clave, p) in _tab) p.Activa(clave == tab, N(clave));
-        Detalle(s, tab, N(tab));
+        foreach (var (clave, p) in _tab) p.Activa(!_verDiag && clave == tab, N(clave));
+        _contenido.Visibility = _verDiag ? Visibility.Collapsed : Visibility.Visible;
+        _diagBorde.Visibility = _verDiag ? Visibility.Visible : Visibility.Collapsed;
+        if (_verDiag) PintarDiag(s);
+        else Detalle(s, tab, N(tab));
 
         var peor = Reglas.Peor(_hallazgos);
         _piePunto.Background = Tema.De(peor);
@@ -485,9 +508,23 @@ sealed class Widget : Window
     void Franja(bool ampliado)
     {
         var x = _hallazgos.FirstOrDefault();
-        bool ver = x != null && !ampliado;
+        var s = _c.Motor.Ultima;
+        _franjaSensores = x == null && s is { NivelSensores: < 3 };
+        bool ver = (x != null || _franjaSensores) && !ampliado;
         _franja.Visibility = ver ? Visibility.Visible : Visibility.Collapsed;
         if (!ver) return;
+        if (_franjaSensores)
+        {
+            var am = Tema.Ambar;
+            _franja.Background = Tema.Alfa(am, 26); _franja.BorderBrush = Tema.Alfa(am, 80);
+            _frTitulo.Foreground = am; _frIr.Foreground = am;
+            bool admin = s!.NivelSensores == 1;
+            _frTitulo.Text = admin ? "Sin administrador" : "Falta el controlador de sensores";
+            _frDatos.Text = admin ? "no se leen las temperaturas" : "sin temperatura de CPU";
+            _frIr.Text = admin ? "Activar ›" : "";
+            return;
+        }
+        _frIr.Text = "Qué hacer ›";
         var col = Tema.De(x!.Nivel);
         _franja.Background = Tema.Alfa(col, 34); _franja.BorderBrush = Tema.Alfa(col, 100);
         _frTitulo.Text = "▲ " + x.Corto; _frTitulo.Foreground = col; _frIr.Foreground = col;
@@ -495,6 +532,67 @@ sealed class Widget : Window
     }
 
     static double Maximo(double[] d) { double m = 0; foreach (var v in d) if (!double.IsNaN(v) && v > m) m = v; return m; }
+
+    static string Limpio(string cpu) =>
+        System.Text.RegularExpressions.Regex.Replace(cpu.Replace("(R)", "").Replace("(TM)", "").Replace(" CPU", ""), @"\s+", " ").Trim();
+
+    /// <summary>Diagnóstico completo dentro del widget: qué pasa, datos, qué hacer y avisos recientes.</summary>
+    void PintarDiag(Instantanea s)
+    {
+        var al = _c.Vigilante.Recientes();
+        string firma = string.Join("|", _hallazgos.Select(h => h.Titulo + h.Nivel + string.Join(",", h.Datos))) + "#" + al.Count + "#" + s.NivelSensores;
+        if (firma == _diagFirma) return;
+        _diagFirma = firma;
+        _diag.Children.Clear();
+        TextBlock T(string texto, double tam, Brush color, bool negrita = false, double arriba = 0) => new()
+        {
+            Text = texto, FontSize = tam, Foreground = color, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, arriba, 0, 0),
+            FontWeight = negrita ? FontWeights.SemiBold : FontWeights.Normal,
+        };
+
+        var cab = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var volver = new TextBlock { Text = "‹ Volver", FontSize = 11, Foreground = Tema.Cian, Cursor = Cursors.Hand };
+        volver.MouseLeftButtonDown += (_, e) => { e.Handled = true; _verDiag = false; _c.AplicarConfig(); };
+        DockPanel.SetDock(volver, Dock.Right);
+        cab.Children.Add(volver);
+        cab.Children.Add(T("DIAGNÓSTICO", 10, Tema.Suave, true));
+        _diag.Children.Add(cab);
+
+        if (_hallazgos.Count == 0)
+        {
+            _diag.Children.Add(T("✓  Todo en orden", 13, Tema.Cian, true));
+            _diag.Children.Add(T("No se ha detectado ningún problema con los datos disponibles.", 11.5, Tema.Suave, false, 2));
+        }
+        for (int i = 0; i < _hallazgos.Count; i++)
+        {
+            var h = _hallazgos[i];
+            var col = Tema.De(h.Nivel);
+            if (i > 0) _diag.Children.Add(new Border { Height = 1, Background = Tema.Borde, Margin = new Thickness(0, 10, 0, 8) });
+            _diag.Children.Add(T((h.Nivel == Nivel.Critico ? "▲ Crítico · " : "▲ Aviso · ") + h.Titulo, 12.5, col, true));
+            _diag.Children.Add(T(h.Que, 11.5, Tema.Texto, false, 4));
+            _diag.Children.Add(T(string.Join("  ·  ", h.Datos), 11, Tema.Suave, false, 5));
+            _diag.Children.Add(T("QUÉ HACER", 10, Tema.Suave, true, 8));
+            for (int k = 0; k < h.Hacer.Count; k++) _diag.Children.Add(T($"{k + 1}.  {h.Hacer[k]}", 11.5, Tema.Texto, false, 2));
+        }
+        if (s.NivelSensores < 3)
+            _diag.Children.Add(T(s.NivelSensores == 1
+                ? "Sin administrador no se leen las temperaturas de la CPU ni de algunos discos: el diagnóstico es parcial."
+                : "Falta el controlador de sensores: no se vigila la temperatura de la CPU.", 11, Tema.Suave, false, 10));
+
+        _diag.Children.Add(T("AVISOS RECIENTES", 10, Tema.Suave, true, 12));
+        if (al.Count == 0) _diag.Children.Add(T("Ninguno.", 11.5, Tema.Suave, false, 3));
+        foreach (var a in al.Take(5))
+        {
+            var fila = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
+            var hora = T(a.Hora.ToString("HH:mm"), 11, Tema.Suave);
+            DockPanel.SetDock(hora, Dock.Right);
+            fila.Children.Add(hora);
+            var tx = T(a.Titulo + " — " + a.Detalle, 11.5, Tema.De(a.Nivel));
+            tx.TextWrapping = TextWrapping.NoWrap; tx.TextTrimming = TextTrimming.CharacterEllipsis; tx.ToolTip = a.Titulo + " — " + a.Detalle;
+            fila.Children.Add(tx);
+            _diag.Children.Add(fila);
+        }
+    }
 
     static string Leyenda(TextBlock t, string a, Brush ca, string b, Brush cb)
     {
@@ -515,6 +613,7 @@ sealed class Widget : Window
         var filas = new List<(string Nombre, double Porc, string Valor, Proceso? P)>();
         _graf.Serie2 = null; _graf.Fijo100 = true; _graf.Trazo = Tema.De(n); _graf.Trazo2 = Tema.Ambar;
         bool leyenda = false, hilos = false, discos = false, semana = false;
+        string? equipo = null, ayuda = null;
         void Procesos(IReadOnlyList<Proceso> l, Func<Proceso, double> v, Func<Proceso, string> texto, string vacio)
         {
             double max = Math.Max(0.001, l.Count > 0 ? l.Max(v) : 1);
@@ -527,6 +626,7 @@ sealed class Widget : Window
                 hechos = [("En uso", Util.Tam(s.RamUsada)), ("Disponible", Util.Tam(s.RamTotal - s.RamUsada)),
                     ("En caché", s.RamCache is double ca ? Util.Tam(ca) : null), ("Comprometida", s.RamComprometida is double co ? Util.Tam(co) : null)];
                 _graf.Serie = m.SRam; _subtitulo.Text = "PROGRAMAS CON MÁS MEMORIA";
+                equipo = m.Equipo.RamModulos.Length > 0 ? $"{Util.Tam(s.RamTotal)} · {m.Equipo.RamModulos}" : null;
                 Procesos(s.TopRam, p => p.Ram, p => Util.Tam(p.Ram), "Calculando…");
                 break;
             case "gpu":
@@ -538,6 +638,15 @@ sealed class Widget : Window
                 _graf.Trazo2 = Tema.De(Util.NivelDe(g?.Temp, 80, 90));
                 Leyenda(_leyenda, "uso", Tema.Cian, "temperatura (°C)", _graf.Trazo2); leyenda = true;
                 _subtitulo.Text = "PROGRAMAS QUE MÁS USAN LA GRÁFICA";
+                equipo = g?.Nombre;
+                if (g != null)
+                    ayuda = string.Join("\n", new[]
+                    {
+                        g.RelojNucleo is double rn ? $"Frecuencia: núcleo {rn:0} MHz" + (g.RelojMemoria is double rm ? $" · memoria {rm:0} MHz" : "") : null,
+                        g.VentiladorRpm is double vr ? (vr < 1 ? "Ventilador: parado" : $"Ventilador: {vr:0} rpm") : null,
+                        g.Compartida is double cm ? $"Memoria compartida: {Util.Tam(cm)}" : null,
+                        s.Fps is { } fp ? $"FPS: {fp.Fps:0} en {fp.App}" : null,
+                    }.Where(x => x != null));
                 Procesos(s.TopGpu, p => p.Cpu, p => $"{p.Cpu:0} %", "Ningún programa la usa ahora");
                 break;
             case "disco":
@@ -555,6 +664,7 @@ sealed class Widget : Window
                 _graf.Serie = m.SBajada; _graf.Serie2 = m.SSubida; _graf.Fijo100 = false; _graf.MinEscala = 100 * 1024; _graf.Trazo = Tema.Cian;
                 Leyenda(_leyenda, "descarga", Tema.Cian, "subida", Tema.Ambar); leyenda = true;
                 _subtitulo.Text = "ESTA SESIÓN";
+                equipo = s.RedAdaptador;
                 double ms = Math.Max(1, Math.Max(s.RedSesionBajada, s.RedSesionSubida));
                 filas.Add(("Recibido", 100 * s.RedSesionBajada / ms, Util.Tam(s.RedSesionBajada), null));
                 filas.Add(("Enviado", 100 * s.RedSesionSubida / ms, Util.Tam(s.RedSesionSubida), null));
@@ -576,6 +686,8 @@ sealed class Widget : Window
                 hilos = s.CpuHilos.Count > 0;
                 _hilos.Fijar(s.CpuHilos);
                 _subtitulo.Text = "PROGRAMAS CON MÁS CPU";
+                equipo = $"{Limpio(m.Equipo.Cpu)} · {m.Equipo.Hilos} hilos";
+                if (s.Ventiladores.Count > 0) ayuda = "Ventiladores:\n" + string.Join("\n", s.Ventiladores.Select(x => x.Rpm < 1 ? $"{x.Nombre}: parado" : $"{x.Nombre}: {x.Rpm:0} rpm"));
                 Procesos(s.TopCpu, p => p.Cpu, p => $"{p.Cpu:0.0} %", "Calculando…");
                 break;
         }
@@ -584,8 +696,11 @@ sealed class Widget : Window
             _hNombre[i].Text = hechos[i].Item1;
             _hValor[i].Text = hechos[i].Item2 ?? "—";
             _hValor[i].Foreground = hechos[i].Item2 == null ? Tema.Suave : Tema.Texto;
-            _hValor[i].ToolTip = hechos[i].Item2;
         }
+        _hechos.ToolTip = string.IsNullOrEmpty(ayuda) ? null : ayuda;
+        _equipo.Text = equipo ?? "";
+        _equipo.ToolTip = equipo;
+        _equipo.Visibility = equipo != null ? Visibility.Visible : Visibility.Collapsed;
         _graf.Refrescar();
         _leyenda.Visibility = leyenda ? Visibility.Visible : Visibility.Collapsed;
         _hilosCaja.Visibility = hilos ? Visibility.Visible : Visibility.Collapsed;
@@ -617,8 +732,8 @@ sealed class Widget : Window
             return i;
         }
         menu.Items.Add(Item(cfg.Ampliado ? "Reducir" : "Ampliar", () => Ampliar(!cfg.Ampliado)));
-        menu.Items.Add(Item("Abrir panel", () => _c.AbrirPanel("Resumen")));
-        menu.Items.Add(Item("Diagnóstico", () => _c.AbrirPanel("Diagnóstico")));
+        menu.Items.Add(Item("Diagnóstico", Diagnostico));
+        menu.Items.Add(Item("Historial…", () => _c.AbrirPanel("Historial")));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Siempre visible", () => { cfg.SiempreVisible = !cfg.SiempreVisible; if (cfg.SiempreVisible) cfg.Anclado = false; _c.AplicarConfig(); }, cfg.SiempreVisible));
         menu.Items.Add(Item("Anclar al escritorio", () => { cfg.Anclado = !cfg.Anclado; if (cfg.Anclado) cfg.SiempreVisible = false; _c.AplicarConfig(); }, cfg.Anclado));

@@ -62,18 +62,18 @@ sealed class Contexto
         }
         var menu = new WF.ContextMenuStrip();
         menu.Items.Add("Mostrar u ocultar el widget", null, (_, _) => { if (Widget.IsVisible) Widget.Hide(); else Widget.Show(); });
-        menu.Items.Add("Abrir panel", null, (_, _) => AbrirPanel("Resumen"));
+        menu.Items.Add("Historial y ajustes", null, (_, _) => AbrirPanel("Historial"));
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Salir", null, (_, _) => Salir());
         var n = new WF.NotifyIcon { Icon = SD.Icon.FromHandle(bmp.GetHicon()), Text = "Monitor PC", Visible = true, ContextMenuStrip = menu };
-        n.MouseClick += (_, e) => { if (e.Button == WF.MouseButtons.Left) AbrirPanel("Resumen"); };
+        n.MouseClick += (_, e) => { if (e.Button == WF.MouseButtons.Left) { Widget.Show(); Widget.Diagnostico(); } };
         return n;
     }
 
     /// <summary>Abre el panel en una sección. Acepta el nombre de la sección o la clave de un módulo del widget.</summary>
     public void AbrirPanel(string seccion)
     {
-        seccion = seccion switch { "cpu" => "CPU", "ram" => "Memoria", "gpu" => "GPU", "disco" => "Almacenamiento", "red" => "Red", "bat" => "Resumen", "diag" => "Diagnóstico", _ => seccion };
+        seccion = seccion == "Ajustes" ? "Ajustes" : "Historial";
         if (Panel == null) { Panel = new PanelVentana(this); Panel.Show(); }
         if (Panel.WindowState == WindowState.Minimized) Panel.WindowState = WindowState.Normal;
         Panel.Ir(seccion);
@@ -166,7 +166,7 @@ static class Programa
             if (salir != null)
                 ThreadPool.RegisterWaitForSingleObject(salir, (_, _) => app.Dispatcher.BeginInvoke(ctx.Salir), null, -1, true);
             if (dirCaptura != null) _ = Capturar(ctx, dirCaptura);
-            else if (args.Contains("--panel")) ctx.AbrirPanel("Resumen");
+            else if (args.Contains("--panel")) ctx.AbrirPanel("Historial");
             app.Run();
         }
         catch (Exception e) { Registrar(e); }
@@ -233,6 +233,9 @@ static class Programa
                 await Task.Delay(k is "cpu" or "ram" ? 4500 : 1500);
                 Foto(ctx.Widget, Path.Combine(dir, $"widget-{k}.png"));
             }
+            ctx.Widget.Diagnostico();
+            await Task.Delay(1500);
+            Foto(ctx.Widget, Path.Combine(dir, "widget-diag.png"));
         }
         catch (Exception e) { Registrar(e); }
         ctx.Salir();

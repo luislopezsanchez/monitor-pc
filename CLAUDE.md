@@ -56,6 +56,8 @@ Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en 
 - 0.4.0: ancho fijo (suma de los valores visibles), 5 programas agrupados por nombre con ✕ para cerrarlos (con confirmación;
   procesos de Windows protegidos), GPU por proceso, discos por unidad física con temperatura y vida, red por día (tabla
   `red_dia`; los días anteriores se estiman del historial por minuto).
+- 0.5.0: el panel grande se sustituye por una ventana pequeña «Historial y ajustes»; el diagnóstico completo, los avisos
+  recientes, los datos del equipo y el aviso de sensores están en el widget.
 - El diseño se itera primero en la maqueta y luego se lleva al programa. El panel aún tiene el estilo antiguo.
 
 ## Pruebas desde Claude
