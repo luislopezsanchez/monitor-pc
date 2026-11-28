@@ -58,6 +58,9 @@ public sealed record Proceso(string Nombre, int Id, double Cpu, long Ram)
 
 public sealed record Ventilador(string Nombre, double Rpm);
 
+/// <summary>Algo que se mantiene en el tiempo: un programa, su valor actual, el de partida y cuántos minutos lleva.</summary>
+public sealed record Tendencia(string Nombre, double Valor, double Desde, int Minutos);
+
 /// <summary>Estado del equipo en un instante. Todo lo que no se pudo leer es null: nunca 0.</summary>
 public sealed class Instantanea
 {
@@ -96,6 +99,16 @@ public sealed class Instantanea
 
     public int? Bateria { get; init; }
     public bool? Enchufado { get; init; }
+
+    public double? CpuBaseGhz { get; init; }
+    /// <summary>% del tiempo que el disco del sistema está ocupado.</summary>
+    public double? DiscoActividad { get; init; }
+    /// <summary>Programa que lleva varios minutos usando mucha CPU (Valor = % medio).</summary>
+    public Tendencia? CpuSostenida { get; init; }
+    /// <summary>Programa cuya memoria no para de crecer (Desde → Valor, en bytes).</summary>
+    public Tendencia? MemoriaCreciente { get; init; }
+    /// <summary>Apagados sin cerrar bien en los últimos 7 días. Null si no se pudo leer.</summary>
+    public int? ApagadosInesperados { get; init; }
 
     // Estado de Torvix en este equipo (instalado, en marcha o parado).
     public InfoTorvix Torvix { get; init; } = InfoTorvix.Ninguno;

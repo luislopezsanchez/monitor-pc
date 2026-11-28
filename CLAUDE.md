@@ -61,6 +61,8 @@ Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en 
 - 0.6.0: el círculo de la izquierda es el escudo de Torvix (instalado/parado/no instalado, ocultable); la temperatura de CPU va
   junto a su uso. Detección local (registro, servicio, `update-status.json`), sin red; `--sin-torvix` fotografía el hueco.
   URL de descarga provisional: `TorvixLocal.Web`.
+- 0.7.0: 6 reglas nuevas (ventiladores, CPU frenada, programa que acapara CPU, fuga de memoria, disco saturado, apagados
+  inesperados por el evento 41). Procesos se muestrean cada 10 s aunque no se miren. «Sin problemas detectados» lista lo que se revisa.
 - El diseño se itera primero en la maqueta y luego se lleva al programa. El panel aún tiene el estilo antiguo.
 
 ## Pruebas desde Claude

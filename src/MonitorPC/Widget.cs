@@ -539,7 +539,7 @@ sealed class Widget : Window
 
         var peor = Reglas.Peor(_hallazgos);
         _piePunto.Background = Tema.De(peor);
-        _pieTexto.Text = _hallazgos.Count == 0 ? "Todo en orden"
+        _pieTexto.Text = _hallazgos.Count == 0 ? "Sin problemas detectados"
             : $"{_hallazgos.Count} {(_hallazgos.Count == 1 ? "aviso" : "avisos")} · {_hallazgos[0].Corto}";
     }
 
@@ -622,8 +622,20 @@ sealed class Widget : Window
 
         if (_hallazgos.Count == 0)
         {
-            _diag.Children.Add(T("✓  Todo en orden", 13, Tema.Cian, true));
-            _diag.Children.Add(T("No se ha detectado ningún problema con los datos disponibles.", 11.5, Tema.Suave, false, 2));
+            // Honesto: dice qué revisó, para que nadie entienda «el equipo está perfecto».
+            _diag.Children.Add(T("✓  Sin problemas detectados", 13, Tema.Cian, true));
+            _diag.Children.Add(T("Revisé todo esto y no encontré nada fuera de lo normal:", 11.5, Tema.Suave, false, 2));
+            // Dos columnas independientes: una línea larga no deja huecos en la otra.
+            var lista = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+            lista.ColumnDefinitions.Add(new ColumnDefinition()); lista.ColumnDefinitions.Add(new ColumnDefinition());
+            var cols = new[] { new StackPanel(), new StackPanel { Margin = new Thickness(8, 0, 0, 0) } };
+            int mitad = (Reglas.Revisa.Length + 1) / 2;
+            for (int k = 0; k < Reglas.Revisa.Length; k++)
+                cols[k < mitad ? 0 : 1].Children.Add(new TextBlock { Text = "✓ " + Reglas.Revisa[k], FontSize = 11, Foreground = Tema.Texto, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 2) });
+            Grid.SetColumn(cols[1], 1);
+            lista.Children.Add(cols[0]); lista.Children.Add(cols[1]);
+            _diag.Children.Add(lista);
+            _diag.Children.Add(T("Si notas algo raro que no está en esta lista, el monitor todavía no sabe detectarlo.", 10.5, Tema.Suave, false, 6));
         }
         for (int i = 0; i < _hallazgos.Count; i++)
         {

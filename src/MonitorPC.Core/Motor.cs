@@ -53,14 +53,20 @@ public sealed class Motor : IDisposable
     }
 
     public readonly Serie SCpu = new(), SRam = new(), SGpu = new(), SVram = new(), SBajada = new(), SSubida = new(),
-        SLectura = new(), SEscritura = new(), STempCpu = new(), STempGpu = new();
+        SLectura = new(), SEscritura = new(), STempCpu = new(), STempGpu = new(), SActividad = new(), SGhz = new();
 
     readonly ManualResetEvent _fin = new(false);
     Thread? _hilo;
     bool _admin;
 
     Pdh _pdh = null!;
-    IntPtr _cCpu, _cHilos, _cRend, _cGpuMotor, _cGpuDed, _cGpuComp, _cDiscoL, _cDiscoE;
+    IntPtr _cCpu, _cHilos, _cRend, _cGpuMotor, _cGpuDed, _cGpuComp, _cDiscoL, _cDiscoE, _cDiscoIdle;
+    // Tendencias para el diagnóstico: programas que acaparan CPU o crecen en memoria, y apagados inesperados.
+    readonly Dictionary<string, (DateTime Desde, double Cpu)> _cpuAlta = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, List<(DateTime T, double Ram)>> _ramHist = new(StringComparer.OrdinalIgnoreCase);
+    Tendencia? _sostCpu, _creceRam;
+    int? _apagados;
+    volatile bool _ocupApag;
     readonly Sensores _sens = new();
     readonly Fps _fps = new();
     Adaptador? _gpuAd;
@@ -152,6 +158,7 @@ public sealed class Motor : IDisposable
         }
         _cDiscoL = _pdh.Add(@"\PhysicalDisk(*)\Disk Read Bytes/sec");
         _cDiscoE = _pdh.Add(@"\PhysicalDisk(*)\Disk Write Bytes/sec");
+        _cDiscoIdle = _pdh.Add(@"\PhysicalDisk(*)\% Idle Time");
         _pdh.Collect();
 
         // GPU principal: la real con más memoria dedicada. Si solo hay integrada, esa.
@@ -173,7 +180,8 @@ public sealed class Motor : IDisposable
         if (n % 3 == 0 && !_ocupDiscos) Medir("sensores", _sens.Rapido); // la fuente más cara del motor: cada 3 s
         if (_admin && _sens.HayDiscos && n % 300 == 2) EnFondo("discos", _sens.LeerDiscos, () => _ocupDiscos, v => _ocupDiscos = v);
         if (ConProcesos || ConProcesosWidget) { if (n % 2 == 0) Medir("procesos", Procesos); }
-        else if (_prevCpu.Count > 0) { _prevCpu.Clear(); _topCpu = []; _topRam = []; }
+        else if (n % 10 == 0) Medir("procesos", Procesos); // también sin mirarlos: así se detectan programas que acaparan
+        if (n % 1800 == 20) EnFondo("apagados", LeerApagados, () => _ocupApag, v => _ocupApag = v); // cada 30 min
 
         // CPU
         double? cpu = Util.Porc(_pdh.Valor(_cCpu));
@@ -255,6 +263,13 @@ public sealed class Motor : IDisposable
                 _lect.TryGetValue(t.Numero, out var l) ? l : null, _escr.TryGetValue(t.Numero, out var e) ? e : null, temp, vida));
         }
         var sis = discos.FirstOrDefault(d => d.EsSistema);
+        // Actividad del disco del sistema (% del tiempo ocupado): al 100 % el equipo se nota lento.
+        double? actividad = null;
+        if (sis != null)
+        {
+            int num = sis.Numero;
+            _pdh.Recorrer(_cDiscoIdle, (nom, v) => { if (Util.NumeroDisco(nom) == num) actividad = Math.Clamp(100 - v, 0, 100); });
+        }
 
         // Red
         double? bajada = null, subida = null;
@@ -287,12 +302,14 @@ public sealed class Motor : IDisposable
             RedAdaptador = _redNombre, RedIp = _redIp, RedEnlaceMbps = _redEnlace,
             Bateria = _bateria, Enchufado = _enchufado,
             Ventiladores = _sens.Ventiladores, TopCpu = _topCpu, TopRam = _topRam, TopGpu = topGpu, Torvix = _torvix,
+            CpuBaseGhz = _baseMhz > 0 ? _baseMhz / 1000.0 : null, DiscoActividad = actividad,
+            CpuSostenida = _sostCpu, MemoriaCreciente = _creceRam, ApagadosInesperados = _apagados,
         };
 
         SCpu.Add(cpu); SRam.Add(ramTotal > 0 ? ins.RamPorc : null); SGpu.Add(gpu?.Uso);
         SVram.Add(gpu is { VramTotal: > 0, VramUsada: not null } ? 100 * gpu.VramUsada / gpu.VramTotal : null);
         SBajada.Add(bajada); SSubida.Add(subida); SLectura.Add(sis?.Lectura); SEscritura.Add(sis?.Escritura);
-        STempCpu.Add(ins.CpuTemp); STempGpu.Add(gpu?.Temp);
+        STempCpu.Add(ins.CpuTemp); STempGpu.Add(gpu?.Temp); SActividad.Add(actividad); SGhz.Add(ghz);
 
         Ultima = ins;
         Medir("muestra", () => Muestra?.Invoke(ins));
@@ -412,5 +429,55 @@ public sealed class Motor : IDisposable
         foreach (var id in _prevCpu.Keys.Where(k => !vistos.Contains(k)).ToList()) _prevCpu.Remove(id);
         _topCpu = Agrupar(lista, p => p.Cpu);
         _topRam = Agrupar(lista, p => p.Ram);
+        if (seg > 0) Tendencias();
+    }
+
+    // Programas fuera de lo normal: CPU alta sostenida (≥ 25 % del total durante 3 min) o memoria que no para de crecer.
+    void Tendencias()
+    {
+        var ahora = DateTime.Now;
+        var altos = _topCpu.Where(p => p.Cpu >= 25 && p.Nombre is not ("Idle" or "System" or "MonitorPC")).ToList();
+        foreach (var k in _cpuAlta.Keys.Where(k => !altos.Any(p => p.Nombre.Equals(k, StringComparison.OrdinalIgnoreCase))).ToList()) _cpuAlta.Remove(k);
+        foreach (var p in altos)
+            _cpuAlta[p.Nombre] = _cpuAlta.TryGetValue(p.Nombre, out var a) ? (a.Desde, (a.Cpu + p.Cpu) / 2) : (ahora, p.Cpu);
+        _sostCpu = _cpuAlta.Where(k => ahora - k.Value.Desde >= TimeSpan.FromMinutes(3)).OrderByDescending(k => k.Value.Cpu)
+            .Select(k => new Tendencia(k.Key, k.Value.Cpu, 0, (int)(ahora - k.Value.Desde).TotalMinutes)).FirstOrDefault();
+
+        // Memoria: se guarda la de los que más ocupan durante 20 minutos.
+        foreach (var p in _topRam)
+        {
+            if (!_ramHist.TryGetValue(p.Nombre, out var l)) _ramHist[p.Nombre] = l = [];
+            l.Add((ahora, p.Ram));
+        }
+        foreach (var (k, l) in _ramHist.ToList())
+        {
+            l.RemoveAll(x => ahora - x.T > TimeSpan.FromMinutes(20));
+            if (l.Count == 0) _ramHist.Remove(k);
+        }
+        Tendencia? crece = null;
+        foreach (var (k, l) in _ramHist)
+        {
+            if (l.Count < 6 || l[^1].T - l[0].T < TimeSpan.FromMinutes(5)) continue;
+            double ini = l[0].Ram, fin = l[^1].Ram;
+            bool sigue = l[^1].Ram >= l[^2].Ram && l[^2].Ram >= l[^3].Ram;
+            if (fin - ini >= 1.5e9 && fin >= 2 * ini && sigue && (crece == null || fin - ini > crece.Valor - crece.Desde))
+                crece = new Tendencia(k, fin, ini, (int)(l[^1].T - l[0].T).TotalMinutes);
+        }
+        _creceRam = crece;
+    }
+
+    // Apagados sin cerrar bien en 7 días (evento 41 de Kernel-Power en el registro del sistema).
+    void LeerApagados()
+    {
+        try
+        {
+            var q = new System.Diagnostics.Eventing.Reader.EventLogQuery("System", System.Diagnostics.Eventing.Reader.PathType.LogName,
+                "*[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and (EventID=41) and TimeCreated[timediff(@SystemTime) <= 604800000]]]");
+            using var r = new System.Diagnostics.Eventing.Reader.EventLogReader(q);
+            int n = 0;
+            for (var e = r.ReadEvent(); e != null; e = r.ReadEvent()) { n++; e.Dispose(); }
+            _apagados = n;
+        }
+        catch { _apagados = null; }
     }
 }

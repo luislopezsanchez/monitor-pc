@@ -86,7 +86,16 @@ sealed class Contexto
         var t = Motor.STempCpu.Copia();
         double suma = 0; int n = 0;
         for (int i = Math.Max(0, t.Length - 10); i < t.Length; i++) if (!double.IsNaN(t[i])) { suma += t[i]; n++; }
-        return Reglas.Evaluar(s, Config, n > 0 ? suma / n : null);
+        return Reglas.Evaluar(s, Config, n > 0 ? suma / n : null,
+            new Medias(Media(Motor.SCpu.Copia(), 20, 15), Media(Motor.SGhz.Copia(), 20, 15), Media(Motor.SActividad.Copia(), 60, 45)));
+    }
+
+    // Media de las últimas «ultimas» muestras; null si hay menos de «minimo» válidas (recién arrancado o sin dato).
+    static double? Media(double[] d, int ultimas, int minimo)
+    {
+        double suma = 0; int n = 0;
+        for (int i = Math.Max(0, d.Length - ultimas); i < d.Length; i++) if (!double.IsNaN(d[i])) { suma += d[i]; n++; }
+        return n >= minimo ? suma / n : null;
     }
 
     public void AplicarConfig()

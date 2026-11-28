@@ -103,23 +103,35 @@ Debajo aparecen los **avisos recientes** con su hora. «‹ Volver» (o pulsar c
 
 ![Diagnóstico dentro del widget](docs/img/diagnostico.png)
 
-Lo que detecta ahora mismo:
+El diagnóstico no está escrito para un equipo concreto: son reglas generales que cruzan los datos de cada PC, y los textos
+se rellenan con sus cifras. Lo que detecta ahora mismo:
 
 | Problema | Cuándo |
 | :--- | :--- |
 | Refrigeración de la CPU insuficiente | Temperatura alta con poco consumo (señal de disipador sucio o pasta térmica seca) |
 | CPU muy caliente bajo carga | Temperatura alta mientras trabaja a fondo |
+| Ventiladores parados | CPU caliente y ningún ventilador de la placa gira |
+| Procesador frenado | Con más del 50 % de uso trabaja por debajo del 70 % de su velocidad base (calor, plan de energía o límite de consumo) |
+| Un programa acapara la CPU | Un mismo programa usa más del 25 % de la CPU durante 3 minutos o más |
 | Gráfica muy caliente | A partir de 85 °C |
 | Memoria de la gráfica casi llena | A partir del 95 % |
 | Poca memoria libre | A partir del 90 % |
+| Un programa no para de crecer en memoria | Gana más de 1,5 GB y duplica su tamaño en menos de 20 minutos, sin bajar |
 | Disco del sistema llenándose | Menos del 10 % libre |
+| Disco del sistema saturado | Ocupado al 90 % o más durante un minuto |
 | Disco caliente | A partir de 65 °C |
-| Disco desgastado | Vida útil de 10 % o menos |
+| Disco desgastado | Vida útil de 20 % o menos (crítico a partir del 5 %) |
+| Apagados inesperados | Dos o más apagados sin cerrar bien en 7 días, según el registro de Windows |
 | Batería baja | 15 % o menos sin cargador |
 | Torvix parado | Torvix está instalado pero su servicio no está en marcha |
 
-La temperatura de la CPU se promedia 10 segundos para no avisar por un pico. Además, Windows muestra una notificación
-cuando un problema se mantiene (se puede desactivar en Ajustes).
+Los problemas se juzgan por lo que se mantiene, no por un pico: la temperatura de la CPU se promedia 10 segundos, la
+carga y la frecuencia 20 y la actividad del disco un minuto. Además, Windows muestra una notificación cuando un problema
+se mantiene (se puede desactivar en Ajustes).
+
+**Cuando no encuentra nada**, dice «Sin problemas detectados» y muestra la lista de lo que revisó. No significa que el
+equipo esté perfecto: significa que nada de esa lista está fuera de lo normal. Lo que no está en la lista, el monitor
+todavía no sabe detectarlo.
 
 ### El escudo de Torvix
 
