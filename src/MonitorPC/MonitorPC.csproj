@@ -10,7 +10,11 @@
     <AssemblyName>MonitorPC</AssemblyName>
     <RootNamespace>MonitorPC</RootNamespace>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.5.0</Version>
+    <Version>0.5.1</Version>
+    <Authors>Luis López Sánchez</Authors>
+    <Company>Luis López Sánchez</Company>
+    <Product>Monitor PC</Product>
+    <Copyright>© 2026 Luis López Sánchez</Copyright>
     <ApplicationIcon>icono.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>es</SatelliteResourceLanguages>

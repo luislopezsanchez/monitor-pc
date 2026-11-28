@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Instalador por usuario: no pide administrador. Compilar con instalador\compilar.ps1 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Monitor PC" Manufacturer="Monitor PC" Version="$(var.Version)" Language="3082"
+  <Package Name="Monitor PC" Manufacturer="Luis López Sánchez" Version="$(var.Version)" Language="3082"
            UpgradeCode="6B0C1E52-7C7B-4B9E-9A55-2E3B8F1D4A70" Scope="perUser" Compressed="yes">
     <MajorUpgrade DowngradeErrorMessage="Ya hay instalada una versión más reciente de Monitor PC." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />

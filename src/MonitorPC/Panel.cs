@@ -188,7 +188,7 @@ sealed class VistaAjustes : Vista
             se.Children.Add(b);
         }
         Children.Add(UI.Tarjeta("Sensores", se));
-        Children.Add(UI.T($"Monitor PC {typeof(VistaAjustes).Assembly.GetName().Version?.ToString(3)} · los datos no salen de este equipo.", 12, Tema.Suave));
+        Children.Add(UI.T($"Monitor PC {typeof(VistaAjustes).Assembly.GetName().Version?.ToString(3)} · Luis López Sánchez · los datos no salen de este equipo.", 12, Tema.Suave));
     }
 
     CheckBox Casilla(string texto, bool valor, Action<bool> poner)

@@ -283,7 +283,7 @@ function detalle(h) {
       `<div class="st">Uso por motor</div>` + fila('3D', s.gpu, s.gpu.toFixed(0) + ' %') + fila('Copia', 1, '1 %'),
     disco: () => hechos([['Libre en C:', String(s.libre).replace('.', ',') + ' GB'], ['Temperatura', s.dtemp + ' °C'], ['Lectura', '1,2 MB/s'], ['Escritura', '340 KB/s']]) + graf(H.disco) +
       `<div class="st">Unidades</div>` + fila('C: Sistema', s.disco, s.disco + ' %') + fila('D: STEAM', 89, '89 %') + fila('E: ZORIN', 1, '0 %') + fila('F: DATOS', 76, '76 %'),
-    red: () => hechos([['Descarga', vel(s.baja)], ['Subida', vel(s.sube)], ['Enlace', '1 Gb/s'], ['IP local', '192.168.1.7']]) + graf(H.red) +
+    red: () => hechos([['Descarga', vel(s.baja)], ['Subida', vel(s.sube)], ['Enlace', '1 Gb/s'], ['IP local', '192.168.0.10']]) + graf(H.red) +
       `<div class="st">Esta sesión</div>` + fila('Recibido', 12, '1 MB') + fila('Enviado', 60, '7 MB'),
   };
   const r = `<div class="dx ${recien ? 'ent' : ''}">

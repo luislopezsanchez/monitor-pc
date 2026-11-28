@@ -745,6 +745,7 @@ sealed class Widget : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Ajustes…", () => _c.AbrirPanel("Ajustes")));
         menu.Items.Add(Item("Ocultar widget", Hide));
+        menu.Items.Add(new MenuItem { Header = $"Monitor PC {typeof(Widget).Assembly.GetName().Version?.ToString(3)} · Luis López Sánchez", IsEnabled = false, FontSize = 11 });
         menu.Items.Add(Item("Salir", _c.Salir));
     }
 }
