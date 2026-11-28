@@ -31,7 +31,7 @@ Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en 
 ## Niveles de sensores
 1. Normal: todo salvo temperatura/vatios de CPU, ventiladores de placa y temperatura de NVMe/SSD.
 2. Administrador: añade temperatura y vida útil de los discos.
-3. Administrador + controlador (PawnIO, sin instalar ni probar): temperatura y vatios de CPU, ventiladores.
+3. Administrador + controlador PawnIO (2.2.0 instalado con permiso el 28/11/2026): temperatura y vatios de CPU, ventiladores.
 
 ## Instalador
 - `instalador\compilar.ps1` publica y arma `publicado\MonitorPC-<versión>.msi` (WiX 5.0.2, por usuario, sin administrador).
@@ -50,7 +50,8 @@ Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en 
 
 ## Pendiente
 - Firma del ejecutable y del MSI: hace falta un certificado de firma de código (no hay).
-- Controlador de sensores (PawnIO): sin instalar, espera permiso del propietario.
+- Nivel 3 leído con el diagnóstico (docs\diagnostico-con-controlador.md); falta verlo dentro de la app como administrador.
+- Hallazgo: CPU a 85 °C con solo 32 W y ventilador a 3170 rpm: refrigeración deficiente, avisado al propietario.
 - Mejoras visuales: el propietario las pedirá después (incluye el desenfoque real del fondo).
 - Sin probar: FPS con administrador, nivel 3, portátiles, GPU AMD/Intel como principal, Windows 10, ratón real.
 - La fuente más cara es LibreHardwareMonitor (~2 % de un núcleo): se consulta cada 3 s.
