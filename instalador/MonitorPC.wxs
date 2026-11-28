@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Instalador por usuario: no pide administrador. Compilar con instalador\compilar.ps1 -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Monitor PC" Manufacturer="Monitor PC" Version="$(var.Version)" Language="3082"
+           UpgradeCode="6B0C1E52-7C7B-4B9E-9A55-2E3B8F1D4A70" Scope="perUser" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="Ya hay instalada una versión más reciente de Monitor PC." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="Icono" SourceFile="..\src\MonitorPC\icono.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Icono" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="DirProgramas" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="MonitorPC">
+          <Component Id="Programa" Guid="0E2F5E0A-64B5-4B67-93C1-6B1B7C0F5D11">
+            <File Id="Exe" Source="..\publicado\MonitorPC.exe" />
+            <RegistryValue Root="HKCU" Key="Software\MonitorPC" Name="Instalado" Type="integer" Value="1" KeyPath="yes" />
+            <RemoveFolder Id="QuitarCarpeta" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="Acceso" Guid="A4C1D0B7-2E0E-4B0B-8B8D-3F1D8C2B7E22">
+        <Shortcut Id="AccesoInicio" Name="Monitor PC" Target="[INSTALLFOLDER]MonitorPC.exe" WorkingDirectory="INSTALLFOLDER" Icon="Icono" />
+        <RegistryValue Root="HKCU" Key="Software\MonitorPC" Name="Acceso" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Principal">
+      <ComponentRef Id="Programa" />
+      <ComponentRef Id="Acceso" />
+    </Feature>
+
+    <!-- Cierra la instancia abierta antes de tocar archivos; al desinstalar quita además el inicio con Windows. -->
+    <CustomAction Id="Cerrar" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]MonitorPC.exe&quot; --salir" Return="ignore" />
+    <CustomAction Id="CerrarYLimpiar" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]MonitorPC.exe&quot; --salir --quitar-inicio" Return="ignore" />
+    <CustomAction Id="Abrir" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]MonitorPC.exe&quot;" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="Cerrar" Before="InstallValidate" Condition="Installed AND (UPGRADINGPRODUCTCODE OR NOT REMOVE~=&quot;ALL&quot;)" />
+      <Custom Action="CerrarYLimpiar" Before="InstallValidate" Condition="Installed AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="Abrir" After="InstallFinalize" Condition="NOT Installed AND NOT NOABRIR" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

@@ -105,10 +105,30 @@ sealed class Widget : Window
         base.OnSourceInitialized(e);
         var h = new WindowInteropHelper(this).Handle;
         SetWindowLongPtrW(h, -20, GetWindowLongPtrW(h, -20) | 0x80); // fuera de Alt+Tab
+        HwndSource.FromHwnd(h)!.AddHook(Gancho);
+        if (_c.Config.Anclado) AlFondo();
+    }
+
+    /// <summary>Anclado al escritorio: Windows nunca lo sube por encima de otra ventana.</summary>
+    nint Gancho(nint h, int msg, nint w, nint l, ref bool hecho)
+    {
+        if (msg == 0x46 && _c.Config.Anclado) // WM_WINDOWPOSCHANGING
+        {
+            Marshal.WriteIntPtr(l, 8, 1);                                   // hwndInsertAfter = HWND_BOTTOM
+            Marshal.WriteInt32(l, 32, Marshal.ReadInt32(l, 32) & ~0x4);     // quitar SWP_NOZORDER
+        }
+        return 0;
+    }
+
+    void AlFondo()
+    {
+        var h = new WindowInteropHelper(this).Handle;
+        if (h != 0) SetWindowPos(h, 1, 0, 0, 0, 0, 0x13); // sin mover, sin redimensionar, sin activar
     }
 
     [DllImport("user32.dll")] static extern nint GetWindowLongPtrW(nint h, int i);
     [DllImport("user32.dll")] static extern nint SetWindowLongPtrW(nint h, int i, nint v);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(nint h, nint tras, int x, int y, int cx, int cy, uint f);
 
     void Colocar()
     {
@@ -134,7 +154,8 @@ sealed class Widget : Window
     public void AplicarConfig()
     {
         var cfg = _c.Config;
-        Topmost = cfg.SiempreVisible;
+        Topmost = cfg.SiempreVisible && !cfg.Anclado;
+        if (cfg.Anclado) AlFondo();
         _pila.Orientation = cfg.Horizontal ? Orientation.Horizontal : Orientation.Vertical;
         var f = Tema.ColorFondo;
         var fondo = new SolidColorBrush(Color.FromArgb((byte)(cfg.Opacidad * 255), f.R, f.G, f.B));
@@ -176,7 +197,8 @@ sealed class Widget : Window
         {
             var nGpu = Util.Max(Util.NivelDe(g.Uso, cfg.CargaAdv + 15, 101), Util.NivelDe(g.Temp, cfg.TempAdv, cfg.TempCrit));
             _gpu.Anillo.Fijar(g.Uso, nGpu);
-            _gpu.Dato.Text = g.Temp is double tg ? $"{tg:0} °C" : "";
+            string fps = s.Fps is { PantallaCompleta: true } f ? $"{f.Fps:0} FPS" : "";
+            _gpu.Dato.Text = (fps.Length > 0 && g.Temp != null ? fps + " · " : fps) + (g.Temp is double tg ? $"{tg:0} °C" : "");
             _gpu.Estado(nGpu); _gpu.Mini.Trazo = Tema.De(nGpu); _gpu.Mini.Refrescar();
             bool vram = g is { VramTotal: > 0, VramUsada: not null };
             _gpu.Barra.Visibility = _gpu.Pie.Visibility = vram ? Visibility.Visible : Visibility.Collapsed;
@@ -227,7 +249,8 @@ sealed class Widget : Window
         }
         menu.Items.Add(Item("Abrir panel", () => _c.AbrirPanel("Resumen")));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Siempre visible", () => { cfg.SiempreVisible = !cfg.SiempreVisible; _c.AplicarConfig(); }, cfg.SiempreVisible));
+        menu.Items.Add(Item("Siempre visible", () => { cfg.SiempreVisible = !cfg.SiempreVisible; if (cfg.SiempreVisible) cfg.Anclado = false; _c.AplicarConfig(); }, cfg.SiempreVisible));
+        menu.Items.Add(Item("Anclar al escritorio", () => { cfg.Anclado = !cfg.Anclado; if (cfg.Anclado) cfg.SiempreVisible = false; _c.AplicarConfig(); }, cfg.Anclado));
         menu.Items.Add(Item("Disposición horizontal", () => { cfg.Horizontal = !cfg.Horizontal; _c.AplicarConfig(); }, cfg.Horizontal));
         menu.Items.Add(Item("Bloquear posición", () => { cfg.Bloqueado = !cfg.Bloqueado; _c.AplicarConfig(); }, cfg.Bloqueado));
         var op = new MenuItem { Header = "Opacidad" };

@@ -9,6 +9,8 @@ public sealed class Config
     public double? Y { get; set; }
     public double Opacidad { get; set; } = 0.9;
     public bool SiempreVisible { get; set; } = true;
+    /// <summary>Pegado al escritorio: siempre detrás de las demás ventanas.</summary>
+    public bool Anclado { get; set; }
     public bool Horizontal { get; set; }
     public bool Bloqueado { get; set; }
     public bool Historial { get; set; } = true;

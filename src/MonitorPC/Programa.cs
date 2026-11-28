@@ -107,10 +107,23 @@ static class Programa
     static void Main(string[] args)
     {
         using var mutex = new Mutex(false, "MonitorPC.Instancia.Unica");
+        if (args.Contains("--salir"))
+        {
+            // Lo usa el instalador: pide a la instancia abierta que se cierre y espera a que lo haga.
+            try
+            {
+                if (EventWaitHandle.TryOpenExisting(Senal, out var ev)) { ev.Set(); ev.Dispose(); }
+                try { if (mutex.WaitOne(8000)) mutex.ReleaseMutex(); } catch (AbandonedMutexException) { mutex.ReleaseMutex(); }
+                if (args.Contains("--quitar-inicio")) Inicio.Poner(false, false);
+            }
+            catch (Exception e) { Registrar(e); }
+            return;
+        }
         bool mio;
         try { mio = mutex.WaitOne(args.Contains("--relevo") ? 8000 : 0); }
         catch (AbandonedMutexException) { mio = true; }
         if (!mio) return; // ya hay una instancia
+        using var salir = CrearSenal();
 
         try
         {
@@ -129,12 +142,29 @@ static class Programa
                 if (Directory.Exists(temporal)) Directory.Delete(temporal, true);
             }
             var ctx = new Contexto(app, temporal);
+            if (salir != null)
+                ThreadPool.RegisterWaitForSingleObject(salir, (_, _) => app.Dispatcher.BeginInvoke(ctx.Salir), null, -1, true);
             if (dirCaptura != null) _ = Capturar(ctx, dirCaptura);
             else if (args.Contains("--panel")) ctx.AbrirPanel("Resumen");
             app.Run();
         }
         catch (Exception e) { Registrar(e); }
         finally { mutex.ReleaseMutex(); }
+    }
+
+    const string Senal = "MonitorPC.Salir";
+
+    /// <summary>Señal de cierre. Se permite al propio usuario aunque esta instancia corra como administrador.</summary>
+    static EventWaitHandle? CrearSenal()
+    {
+        try
+        {
+            var seg = new System.Security.AccessControl.EventWaitHandleSecurity();
+            seg.AddAccessRule(new(System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+                System.Security.AccessControl.EventWaitHandleRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+            return EventWaitHandleAcl.Create(false, EventResetMode.AutoReset, Senal, out _, seg);
+        }
+        catch (Exception e) { Registrar(e); return null; }
     }
 
     public static void Registrar(Exception e)

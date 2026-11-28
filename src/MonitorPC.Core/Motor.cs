@@ -20,7 +20,7 @@ public sealed class Motor : IDisposable
     /// <summary>La lista de procesos solo se calcula cuando alguien la está mirando.</summary>
     public volatile bool ConProcesos;
     /// <summary>Interruptores de diagnóstico para medir el coste de cada fuente.</summary>
-    public bool UsarSensores = true, UsarContadoresGpu = true;
+    public bool UsarSensores = true, UsarContadoresGpu = true, UsarFps = true;
 
     public readonly Serie SCpu = new(), SRam = new(), SGpu = new(), SVram = new(), SBajada = new(), SSubida = new(),
         SLectura = new(), SEscritura = new(), STempCpu = new(), STempGpu = new();
@@ -32,6 +32,7 @@ public sealed class Motor : IDisposable
     Pdh _pdh = null!;
     IntPtr _cCpu, _cHilos, _cRend, _cGpuMotor, _cGpuDed, _cGpuComp, _cDiscoL, _cDiscoE;
     readonly Sensores _sens = new();
+    readonly Fps _fps = new();
     Adaptador? _gpuAd;
     int _baseMhz;
 
@@ -79,6 +80,7 @@ public sealed class Motor : IDisposable
             n++;
         }
         _sens.Dispose();
+        _fps.Dispose();
         _pdh?.Dispose();
     }
 
@@ -119,6 +121,7 @@ public sealed class Motor : IDisposable
         Seguro(() => _gpuAd = Dxgi.Enumerar().Where(a => !a.Software && !a.Nombre.Contains("Basic Render"))
             .OrderByDescending(a => a.VramDedicada).FirstOrDefault());
         if (UsarSensores) Seguro(() => _sens.Abrir(_admin, _gpuAd?.Nombre));
+        if (_admin && UsarFps) Seguro(() => _fps.Abrir());
     }
 
     void Tick(long n)
@@ -216,13 +219,16 @@ public sealed class Motor : IDisposable
             _redPrevB = b; _redPrevS = s;
         });
 
+        LecturaFps? fps = null;
+        Seguro(() => fps = _fps.Leer());
+
         var ins = new Instantanea
         {
             Hora = DateTime.Now,
             NivelSensores = !_admin ? 1 : _sens.CpuConSensores ? 3 : 2,
             CpuUso = cpu, CpuHilos = hilos, CpuGhz = ghz, CpuTemp = _sens.CpuTemp, CpuVatios = _sens.CpuVatios,
             RamTotal = ramTotal, RamUsada = ramUsada, RamCache = cache, RamComprometida = comp, RamLimite = limite,
-            Gpu = gpu, Discos = discos, VolumenSistema = _volSistema,
+            Gpu = gpu, Fps = fps, Discos = discos, VolumenSistema = _volSistema,
             RedBajada = bajada, RedSubida = subida, RedSesionBajada = _sesionB, RedSesionSubida = _sesionS,
             RedAdaptador = _redNombre, RedIp = _redIp, RedEnlaceMbps = _redEnlace,
             Bateria = _bateria, Enchufado = _enchufado,

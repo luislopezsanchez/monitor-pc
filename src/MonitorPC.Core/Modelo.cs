@@ -74,6 +74,9 @@ public sealed class Instantanea
     public double RamPorc => RamTotal > 0 ? 100 * RamUsada / RamTotal : 0;
 
     public Gpu? Gpu { get; init; }
+    /// <summary>Fotogramas por segundo de la aplicación en uso. Null si no hay administrador o nada dibuja.</summary>
+    public LecturaFps? Fps { get; init; }
+    public string MotivoFps => NivelSensores == 1 ? "Requiere ejecutar como administrador" : "Ninguna aplicación está dibujando ahora";
     public IReadOnlyList<Disco> Discos { get; init; } = [];
     public Disco? DiscoSistema => Discos.FirstOrDefault(d => d.EsSistema);
     public Volumen? VolumenSistema { get; init; }

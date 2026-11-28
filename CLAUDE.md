@@ -33,7 +33,24 @@ Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en 
 2. Administrador: añade temperatura y vida útil de los discos.
 3. Administrador + controlador (PawnIO, sin instalar ni probar): temperatura y vatios de CPU, ventiladores.
 
+## Instalador
+- `instalador\compilar.ps1` publica y arma `publicado\MonitorPC-<versión>.msi` (WiX 5.0.2, por usuario, sin administrador).
+  La versión sale de `MonitorPC.csproj`. Instala en `%LocalAppData%\Programs\MonitorPC`.
+- El instalador cierra la instancia abierta con `MonitorPC.exe --salir` (señal `MonitorPC.Salir`); al desinstalar añade
+  `--quitar-inicio`. `NOABRIR=1` evita que abra la app al terminar.
+- Probado (28/11/2026): instalar, abrir, desinstalar sin restos, reinstalar.
+
+## FPS y anclado
+- FPS: `Fps.cs` cuenta eventos «Present» por ETW (DxgKrnl, DXGI, D3D9). Solo con administrador. El widget lo muestra
+  cuando la aplicación en primer plano está a pantalla completa; el panel (GPU), siempre que algo dibuje.
+  **Sin verificar con administrador**: el propietario no aceptó la confirmación de Windows. Probar con
+  `tests\PruebaFps` elevado. Los desplazamientos de EVENT_TRACE_LOGFILEW están escritos a mano (x64).
+- Anclado al escritorio: la ventana se fuerza al fondo del orden (WM_WINDOWPOSCHANGING). Comprobado.
+  «Mostrar escritorio» (Win+D) lo oculta, igual que a cualquier ventana.
+
 ## Pendiente
-- FPS (PresentMon), anclado al escritorio, instalador MSI y firma del ejecutable.
-- Sin probar: nivel 3, portátiles, GPU AMD/Intel como principal, Windows 10.
+- Firma del ejecutable y del MSI: hace falta un certificado de firma de código (no hay).
+- Controlador de sensores (PawnIO): sin instalar, espera permiso del propietario.
+- Mejoras visuales: el propietario las pedirá después (incluye el desenfoque real del fondo).
+- Sin probar: FPS con administrador, nivel 3, portátiles, GPU AMD/Intel como principal, Windows 10, ratón real.
 - La fuente más cara es LibreHardwareMonitor (~2 % de un núcleo): se consulta cada 3 s.

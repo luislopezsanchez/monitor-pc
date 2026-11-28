@@ -238,7 +238,7 @@ sealed class VistaGpu : Vista
 {
     readonly Contexto _c;
     readonly Grafico _g = new() { Fijo100 = true, Formato = v => $"{v:0} %", LeyendaA = "Uso", LeyendaB = "VRAM" };
-    readonly TextBlock _nombre, _uso, _vram, _comp, _temp, _vatios, _reloj, _vent;
+    readonly TextBlock _nombre, _uso, _vram, _comp, _temp, _vatios, _reloj, _vent, _fps;
     readonly Lista _motores = new();
     readonly TextBlock _sin = UI.T("Este equipo no tiene una GPU que Windows pueda medir.", 13, Tema.Suave);
     readonly StackPanel _todo = new();
@@ -249,7 +249,7 @@ sealed class VistaGpu : Vista
         _todo.Children.Add(UI.Tarjeta("GPU · últimos 5 minutos", _g));
         var t = new Tabla();
         _nombre = t.Fila("Adaptador"); _uso = t.Fila("Uso"); _vram = t.Fila("Memoria dedicada (VRAM)"); _comp = t.Fila("Memoria compartida");
-        _temp = t.Fila("Temperatura"); _vatios = t.Fila("Consumo"); _reloj = t.Fila("Frecuencias"); _vent = t.Fila("Ventilador");
+        _temp = t.Fila("Temperatura"); _vatios = t.Fila("Consumo"); _reloj = t.Fila("Frecuencias"); _vent = t.Fila("Ventilador"); _fps = t.Fila("Fotogramas por segundo");
         _todo.Children.Add(UI.Tarjeta("Detalle", t));
         _todo.Children.Add(UI.Tarjeta("Uso por motor", _motores));
         Children.Add(_todo); Children.Add(_sin);
@@ -272,6 +272,7 @@ sealed class VistaGpu : Vista
         Tabla.Poner(_vatios, g.Vatios is double w ? $"{w:0.0} W" : null, motivo);
         Tabla.Poner(_reloj, g.RelojNucleo is double rn ? $"Núcleo {rn:0} MHz" + (g.RelojMemoria is double rm ? $" · Memoria {rm:0} MHz" : "") : null, motivo);
         Tabla.Poner(_vent, g.VentiladorRpm is double r ? (r < 1 ? "Parado (0 rpm)" : $"{r:0} rpm") : null, motivo);
+        Tabla.Poner(_fps, s.Fps is { } f ? $"{f.Fps:0} FPS · {f.App}" : null, s.MotivoFps);
         _motores.Fijar(g.Motores.Count > 0 ? g.Motores.Select(m => (m.Key, $"{m.Value:0} %")) : [("En reposo", "")]);
     }
 }
@@ -438,7 +439,10 @@ sealed class VistaAjustes : Vista
         var cfg = c.Config;
 
         var w = new StackPanel();
-        w.Children.Add(Casilla("Siempre visible por encima de las demás ventanas", cfg.SiempreVisible, v => cfg.SiempreVisible = v));
+        CheckBox visible = null!, anclado = null!;
+        visible = Casilla("Siempre visible por encima de las demás ventanas", cfg.SiempreVisible, v => { cfg.SiempreVisible = v; if (v) { cfg.Anclado = false; anclado.IsChecked = false; } });
+        anclado = Casilla("Anclar al escritorio (detrás de las demás ventanas)", cfg.Anclado, v => { cfg.Anclado = v; if (v) { cfg.SiempreVisible = false; visible.IsChecked = false; } });
+        w.Children.Add(visible); w.Children.Add(anclado);
         w.Children.Add(Casilla("Disposición horizontal", cfg.Horizontal, v => cfg.Horizontal = v));
         w.Children.Add(Casilla("Bloquear posición", cfg.Bloqueado, v => cfg.Bloqueado = v));
         w.Children.Add(Deslizador("Opacidad del fondo", 30, 100, cfg.Opacidad * 100, "%", v => cfg.Opacidad = v / 100));
