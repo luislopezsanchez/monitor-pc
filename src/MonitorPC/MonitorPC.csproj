@@ -10,7 +10,7 @@
     <AssemblyName>MonitorPC</AssemblyName>
     <RootNamespace>MonitorPC</RootNamespace>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.3.2</Version>
+    <Version>0.3.3</Version>
     <ApplicationIcon>icono.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>es</SatelliteResourceLanguages>

@@ -644,13 +644,30 @@ static class Inicio
         catch { return -1; }
     }
 
+    static bool HayTarea => Schtasks($"/Query /TN {Nombre}") == 0;
+
     public static bool Activo
     {
         get
         {
             using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Clave);
-            return k?.GetValue(Nombre) != null || Schtasks($"/Query /TN {Nombre}") == 0;
+            return k?.GetValue(Nombre) != null || HayTarea;
         }
+    }
+
+    /// <summary>Borra la tarea de inicio. Fue creada como administrador: sin serlo, Windows no deja borrarla y se pide permiso.</summary>
+    public static bool QuitarTarea(bool admin)
+    {
+        if (!HayTarea) return true;
+        if (Schtasks($"/Delete /TN {Nombre} /F") == 0) return true;
+        if (admin) return false;
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--quitar-tarea") { UseShellExecute = true, Verb = "runas" });
+            p!.WaitForExit(30000);
+        }
+        catch { } // el usuario canceló la confirmación de Windows
+        return !HayTarea;
     }
 
     public static void Poner(bool activo, bool admin)
@@ -658,9 +675,35 @@ static class Inicio
         string exe = Environment.ProcessPath ?? "";
         using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Clave);
         k.DeleteValue(Nombre, false);
-        Schtasks($"/Delete /TN {Nombre} /F");
+        QuitarTarea(admin);
         if (!activo || exe.Length == 0) return;
-        if (admin) Schtasks($"/Create /TN {Nombre} /TR \"\\\"{exe}\\\"\" /SC ONLOGON /RL HIGHEST /F");
-        else k.SetValue(Nombre, $"\"{exe}\"");
+        if (!admin) { k.SetValue(Nombre, $"\"{exe}\""); return; }
+        // Con XML para fijar lo que schtasks no deja en la línea de órdenes: sin límite de tiempo (por defecto la corta a las 72 h)
+        // y sin pararse al pasar a batería.
+        string xml = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "monitorpc-tarea.xml");
+        System.IO.File.WriteAllText(xml, XmlTarea(exe, System.Security.Principal.WindowsIdentity.GetCurrent().Name), System.Text.Encoding.Unicode);
+        Schtasks($"/Create /TN {Nombre} /XML \"{xml}\" /F");
+        try { System.IO.File.Delete(xml); } catch { }
+    }
+
+    public static string XmlTarea(string exe, string usuario)
+    {
+        string e = System.Security.SecurityElement.Escape(exe), u = System.Security.SecurityElement.Escape(usuario);
+        return $"""
+            <?xml version="1.0" encoding="UTF-16"?>
+            <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+              <RegistrationInfo><Description>Monitor PC: inicia el widget al entrar en Windows.</Description></RegistrationInfo>
+              <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{u}</UserId></LogonTrigger></Triggers>
+              <Principals><Principal id="Autor"><UserId>{u}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+              <Settings>
+                <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+                <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+                <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+                <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+                <Enabled>true</Enabled>
+              </Settings>
+              <Actions Context="Autor"><Exec><Command>{e}</Command></Exec></Actions>
+            </Task>
+            """;
     }
 }

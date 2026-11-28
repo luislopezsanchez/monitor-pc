@@ -116,6 +116,12 @@ static class Programa
     static void Main(string[] args)
     {
         using var mutex = new Mutex(false, "MonitorPC.Instancia.Unica");
+        bool admin = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
+            .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        // Órdenes sueltas (instalador y pruebas): hacen su tarea y salen sin abrir el widget.
+        if (args.Contains("--quitar-tarea")) { Inicio.QuitarTarea(admin); return; }
+        int io = Array.IndexOf(args, "--inicio");
+        if (io >= 0 && io + 1 < args.Length) { Inicio.Poner(args[io + 1] == "si", admin); return; }
         if (args.Contains("--salir"))
         {
             // Lo usa el instalador: pide a la instancia abierta que se cierre y espera a que lo haga.
@@ -123,7 +129,7 @@ static class Programa
             {
                 if (EventWaitHandle.TryOpenExisting(Senal, out var ev)) { ev.Set(); ev.Dispose(); }
                 try { if (mutex.WaitOne(8000)) mutex.ReleaseMutex(); } catch (AbandonedMutexException) { mutex.ReleaseMutex(); }
-                if (args.Contains("--quitar-inicio")) Inicio.Poner(false, false);
+                if (args.Contains("--quitar-inicio")) Inicio.Poner(false, admin);
             }
             catch (Exception e) { Registrar(e); }
             return;

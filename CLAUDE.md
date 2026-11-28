@@ -57,8 +57,8 @@ Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en 
 
 ## Pendiente
 - En el PC del propietario el inicio va por la tarea programada «MonitorPC» (administrador, sin límite de tiempo), creada el 28/11/2026.
-  Fallos conocidos: la casilla «Iniciar con Windows» de la app crea la tarea con schtasks, que la corta a las 72 h; y al
-  desinstalar sin administrador no se puede borrar esa tarea.
+  La app la crea con XML (sin límite de tiempo); sin administrador, borrarla pide permiso (`--quitar-tarea`).
+  Órdenes sueltas: `--inicio si|no`, `--quitar-tarea`. Probado el 28/11/2026.
 - Firma del ejecutable y del MSI: hace falta un certificado de firma de código (no hay).
 - Nivel 3 leído con el diagnóstico (docs\diagnostico-con-controlador.md); falta verlo dentro de la app como administrador.
 - Hallazgo: CPU a 85 °C con solo 32 W y ventilador a 3170 rpm: refrigeración deficiente, avisado al propietario.
