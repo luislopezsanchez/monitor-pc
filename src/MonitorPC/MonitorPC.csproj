@@ -10,7 +10,7 @@
     <AssemblyName>MonitorPC</AssemblyName>
     <RootNamespace>MonitorPC</RootNamespace>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
     <Authors>Luis López Sánchez</Authors>
     <Company>Luis López Sánchez</Company>
     <Product>Monitor PC</Product>

@@ -194,6 +194,9 @@ sealed class Widget : Window
     readonly StackPanel _tvCont = new();
     Border _tvBorde = null!;
     string _tvFirma = "";
+    DetalleTorvix? _tvDetalle;
+    DateTime _tvLeido;
+    bool _tvLeyendo;
     readonly Dictionary<string, (UIElement Sep, UIElement Caja)> _cajas = [];
     readonly Dictionary<string, Segmento> _seg = [];
     readonly Dictionary<string, Pestana> _tab = [];
@@ -540,93 +543,30 @@ sealed class Widget : Window
             : $"{_hallazgos.Count} {(_hallazgos.Count == 1 ? "aviso" : "avisos")} · {_hallazgos[0].Corto}";
     }
 
-    /// <summary>Pestaña de Torvix: su estado si está instalado y, si no, la invitación a instalarlo.</summary>
+    // Pestaña de Torvix: lo que el widget sabe de Torvix en este equipo. El detalle se lee en segundo plano cada 15 s.
     void PintarTv(Instantanea s)
     {
         var tv = s.Torvix;
-        string firma = $"{tv.Estado}|{tv.Version}|{tv.Firmas:yyyyMMddHHmm}";
+        if (tv.Estado != EstadoTorvix.NoInstalado && !_tvLeyendo && (DateTime.Now - _tvLeido).TotalSeconds >= 15)
+        {
+            _tvLeyendo = true; _tvLeido = DateTime.Now;
+            Task.Run(TorvixLocal.LeerDetalle).ContinueWith(r => Dispatcher.BeginInvoke(() =>
+            {
+                _tvLeyendo = false;
+                if (r.IsCompletedSuccessfully) _tvDetalle = r.Result;
+                if (_c.Motor.Ultima is { } u) PintarTv(u);
+            }));
+        }
+        string firma = $"{tv.Estado}|{tv.Version}|{tv.Firmas:yyyyMMddHHmm}|{_tvDetalle?.Huella}";
         if (firma == _tvFirma) return;
         _tvFirma = firma;
         _tvCont.Children.Clear();
-        TextBlock T(string texto, double tam, Brush color, bool negrita = false, double arriba = 0, HorizontalAlignment ha = HorizontalAlignment.Left) => new()
+        _tvCont.Children.Add(new VistaTorvix(tv, _tvDetalle, () =>
         {
-            Text = texto, FontSize = tam, Foreground = color, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, arriba, 0, 0),
-            FontWeight = negrita ? FontWeights.SemiBold : FontWeights.Normal, HorizontalAlignment = ha,
-            TextAlignment = ha == HorizontalAlignment.Center ? TextAlignment.Center : TextAlignment.Left,
-        };
-        Border Boton(string texto, bool principal, Action clic)
-        {
-            var b = new Border
-            {
-                CornerRadius = new CornerRadius(principal ? 9 : 8), Padding = new Thickness(principal ? 22 : 14, principal ? 8 : 5, principal ? 22 : 14, principal ? 8 : 5), Cursor = Cursors.Hand,
-                Background = principal ? Tema.Cian : Tema.Tarjeta2, BorderBrush = Tema.Borde, BorderThickness = new Thickness(principal ? 0 : 1),
-                Child = new TextBlock { Text = texto, FontSize = principal ? 13 : 12, FontWeight = principal ? FontWeights.SemiBold : FontWeights.Normal, Foreground = principal ? new SolidColorBrush(Color.FromRgb(6, 16, 15)) : Tema.Texto },
-            };
-            b.MouseLeftButtonDown += (_, e) => { e.Handled = true; clic(); };
-            return b;
-        }
-
-        if (tv.Estado == EstadoTorvix.NoInstalado)
-        {
-            _tvCont.Children.Add(new System.Windows.Shapes.Path
-            {
-                Data = Geometry.Parse("M12,1.5 L21.5,5 L21.5,12.2 C21.5,17.5 17.6,21.5 12,24.5 C6.4,21.5 2.5,17.5 2.5,12.2 L2.5,5 Z"), Stroke = Tema.Suave,
-                StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round, Stretch = Stretch.Uniform, Width = 38, Height = 42, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0),
-            });
-            _tvCont.Children.Add(T("Completa tu equipo con Torvix", 15, Tema.Texto, true, 8, HorizontalAlignment.Center));
-            _tvCont.Children.Add(T("Un antivirus independiente que se suma a la protección de Windows.", 12, Tema.Suave, false, 4, HorizontalAlignment.Center));
-            var lista = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 12) };
-            foreach (var l in new[] { "Vigila archivos, web y memorias USB en tiempo real", "Se actualiza solo y casi no se nota", "Explica en lenguaje llano lo que encuentra" })
-            {
-                var fila = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
-                fila.Children.Add(new TextBlock { Text = "✓  ", FontSize = 12, Foreground = Tema.Cian, FontWeight = FontWeights.Bold });
-                fila.Children.Add(new TextBlock { Text = l, FontSize = 12, Foreground = Tema.Texto });
-                lista.Children.Add(fila);
-            }
-            _tvCont.Children.Add(lista);
-            var cta = Boton("Descargar Torvix", true, TorvixLocal.AbrirWeb);
-            cta.HorizontalAlignment = HorizontalAlignment.Center;
-            _tvCont.Children.Add(cta);
-            var ocultar = new TextBlock { Text = "Ocultar este hueco", FontSize = 11, Foreground = Tema.Suave, TextDecorations = TextDecorations.Underline, Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 2) };
-            ocultar.MouseLeftButtonDown += (_, e) =>
-            {
-                e.Handled = true;
-                _c.Config.TorvixOculto = true; _c.Config.Pestana = "cpu";
-                _c.AplicarConfig();
-            };
-            _tvCont.Children.Add(ocultar);
-            _tvCont.Children.Add(T("Se puede volver a mostrar desde Ajustes.", 10, Tema.Suave, false, 2, HorizontalAlignment.Center));
-            return;
-        }
-
-        bool activo = tv.Estado == EstadoTorvix.Activo;
-        _tvCont.Children.Add(T("TORVIX", 10, Tema.Suave, true));
-        if (!activo)
-        {
-            var av = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 6, 0, 0), BorderThickness = new Thickness(1), Background = Tema.Alfa(Tema.Coral, 34), BorderBrush = Tema.Alfa(Tema.Coral, 100) };
-            var sp = new StackPanel();
-            sp.Children.Add(T("▲ La protección de Torvix está parada", 12, Tema.Coral, true));
-            sp.Children.Add(T("No se vigilan archivos, web ni memorias USB. Ábrelo y reactívala.", 11.5, Tema.Texto, false, 3));
-            av.Child = sp;
-            _tvCont.Children.Add(av);
-        }
-        var hechos = new UniformGrid { Columns = 4, Margin = new Thickness(0, 10, 0, 0) };
-        string Fecha(DateTime? d) => d is DateTime x ? (x.Date == DateTime.Today ? "hoy " + x.ToString("HH:mm") : x.Date == DateTime.Today.AddDays(-1) ? "ayer " + x.ToString("HH:mm") : x.ToString("d MMM", new System.Globalization.CultureInfo("es-ES"))) : "—";
-        foreach (var (n, v, ok) in new (string, string, bool)[] { ("Protección", activo ? "Activa" : "Parada", activo), ("Versión", tv.Version ?? "—", true), ("Servicio", activo ? "En marcha" : "Detenido", activo), ("Firmas", Fecha(tv.Firmas), true) })
-        {
-            var sp = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
-            sp.Children.Add(new TextBlock { Text = n, FontSize = 10, Foreground = Tema.Suave });
-            sp.Children.Add(new TextBlock { Text = v, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = ok ? Tema.Texto : Tema.Coral, TextTrimming = TextTrimming.CharacterEllipsis });
-            hechos.Children.Add(sp);
-        }
-        _tvCont.Children.Add(hechos);
-        var botones = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
-        var abrir = Boton("Abrir Torvix", false, () => TorvixLocal.Abrir(_c.Motor.Ultima?.Torvix ?? tv));
-        botones.Children.Add(abrir);
-        _tvCont.Children.Add(botones);
-        _tvCont.Children.Add(T("El widget solo lee el estado de Torvix en este equipo.", 10, Tema.Suave, false, 10));
+            _c.Config.TorvixOculto = true; _c.Config.Pestana = "cpu";
+            _c.AplicarConfig();
+        }));
     }
-
     void Franja(bool ampliado)
     {
         var x = _hallazgos.FirstOrDefault();

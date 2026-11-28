@@ -126,9 +126,18 @@ cuando un problema se mantiene (se puede desactivar en Ajustes).
 El círculo de la izquierda es del antivirus [Torvix](https://torvix.innovanet.uy), del mismo autor. Es una sección **opcional**:
 el widget funciona igual sin él y se puede ocultar (ver más abajo).
 
-**Si Torvix está instalado**, el escudo muestra su estado y un clic abre su pestaña con la protección (activa o parada),
-la versión, el servicio y la fecha de las últimas firmas, además de un botón **Abrir Torvix**. Si la protección se
-detiene, el escudo se pone rojo y late, y aparece un aviso en la franja y en el diagnóstico.
+**Si Torvix está instalado**, el escudo muestra su estado y un clic abre su pestaña, que incluye:
+
+- **Estado:** protección activa o parada, versión, desde cuándo está en marcha y la versión y fecha de las firmas.
+- **Resumen:** último análisis, amenazas aisladas hoy, elementos en cuarentena y memorias USB revisadas hoy.
+- **Amenazas aisladas de los últimos 7 días:** un gráfico de barras, con hoy resaltado.
+- **Escudos:** archivos, web (si la extensión del navegador está conectada), memorias USB, red (IP vigiladas y bloqueos)
+  y red de casa (dispositivos conocidos).
+- **Actividad reciente:** las últimas amenazas aisladas, análisis, memorias USB revisadas, firmas actualizadas y avisos
+  de red. Los sucesos repetidos se juntan («Amenaza aislada ×8»).
+- Un botón **Abrir Torvix**.
+
+Si la protección se detiene, el escudo se pone rojo y late, y aparece un aviso en la franja y en el diagnóstico.
 
 ![Pestaña de Torvix con Torvix instalado](docs/img/torvix.png)
 
@@ -145,8 +154,10 @@ tarjeta que explica qué aporta Torvix y el botón **Descargar Torvix** (abre la
 **Ocultar el hueco:** pulsa «Ocultar este hueco» en la tarjeta. Para volver a mostrarlo: Ajustes → Módulos del widget →
 «Mostrar el hueco de Torvix mientras no esté instalado». Si Torvix está instalado, el escudo siempre se muestra.
 
-**Privacidad:** el widget detecta Torvix leyendo el equipo (el registro de instalación, el servicio y su archivo de
-estado). No contacta con ningún servidor; solo abre la web si pulsas «Descargar Torvix».
+**Privacidad:** el widget solo **lee** lo que Torvix deja escrito en este equipo (el registro de instalación, su servicio,
+y los archivos de estado y actividad de `C:\ProgramData\Torvix`); no modifica nada de Torvix ni contacta con ningún
+servidor. Solo abre la web si pulsas «Descargar Torvix». Estos archivos son internos de Torvix: si cambian de formato en
+una versión futura, el dato afectado aparecerá como «—» sin afectar al resto.
 
 ### Menú del botón derecho
 
