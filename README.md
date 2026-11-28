@@ -128,14 +128,13 @@ el widget funciona igual sin él y se puede ocultar (ver más abajo).
 
 **Si Torvix está instalado**, el escudo muestra su estado y un clic abre su pestaña, que incluye:
 
-- **Estado:** protección activa o parada, versión, desde cuándo está en marcha y la versión y fecha de las firmas.
-- **Resumen:** último análisis, amenazas aisladas hoy, elementos en cuarentena y memorias USB revisadas hoy.
-- **Amenazas aisladas de los últimos 7 días:** un gráfico de barras, con hoy resaltado.
-- **Escudos:** archivos, web (si la extensión del navegador está conectada), memorias USB, red (IP vigiladas y bloqueos)
-  y red de casa (dispositivos conocidos).
-- **Actividad reciente:** las últimas amenazas aisladas, análisis, memorias USB revisadas, firmas actualizadas y avisos
-  de red. Los sucesos repetidos se juntan («Amenaza aislada ×8»).
+- **Datos clave:** protección (activa o parada), versión, fecha de las firmas y último análisis.
+- **Escudos:** archivos, web (activo si la extensión del navegador está conectada), memorias USB y red.
+- **Hoy:** amenazas aisladas, memorias USB revisadas y elementos en cuarentena.
 - Un botón **Abrir Torvix**.
+
+Pasa el ratón para ver más: sobre «Firmas», la versión y el total de firmas; sobre «Protección», desde cuándo está en
+marcha; sobre «Amenazas aisladas», la actividad reciente; sobre «En cuarentena», el total de la semana.
 
 Si la protección se detiene, el escudo se pone rojo y late, y aparece un aviso en la franja y en el diagnóstico.
 
