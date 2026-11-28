@@ -187,6 +187,11 @@ sealed class Widget : Window
     readonly (Grid Fila, TextBlock Nombre, Barra Barra, TextBlock Valor)[] _filas = new (Grid, TextBlock, Barra, TextBlock)[5];
     readonly Border _piePunto = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
     List<Hallazgo> _hallazgos = [];
+    // Franja bajo la barra: solo aparece cuando hay un aviso y el widget está reducido.
+    readonly Border _franja;
+    readonly TextBlock _frTitulo = new() { FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBlock _frDatos = new() { FontSize = 11, Foreground = Tema.Texto, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly TextBlock _frIr = new() { Text = "Qué hacer ›", FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
 
     public Widget(Contexto c)
     {
@@ -287,8 +292,20 @@ sealed class Widget : Window
 
         _detalle.Children.Add(_tabs); _detalle.Children.Add(contenido); _detalle.Children.Add(pie);
 
+        var frDock = new DockPanel();
+        DockPanel.SetDock(_frIr, Dock.Right); DockPanel.SetDock(_frTitulo, Dock.Left);
+        frDock.Children.Add(_frIr); frDock.Children.Add(_frTitulo); frDock.Children.Add(_frDatos);
+        _franja = new Border
+        {
+            CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 4, 9, 4), Margin = new Thickness(26, 0, 5, 6), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left,
+            Cursor = Cursors.Hand, Child = frDock, Visibility = Visibility.Collapsed,
+        };
+        // Mismo ancho que la barra: un texto largo no debe ensanchar el widget.
+        _franja.SetBinding(WidthProperty, new System.Windows.Data.Binding("ActualWidth") { Source = barra });
+        _franja.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => _c.AbrirPanel("Diagnóstico")); };
+
         var todo = new StackPanel();
-        todo.Children.Add(barra); todo.Children.Add(_detalle);
+        todo.Children.Add(barra); todo.Children.Add(_franja); todo.Children.Add(_detalle);
         _marco = new Border { BorderThickness = new Thickness(1), BorderBrush = Tema.Borde, Child = todo };
         _marco.MouseLeftButtonDown += (_, _) => ArrastrarOClic(null);
         // El círculo va por encima de la barra y sobresale de su alto.
@@ -445,6 +462,7 @@ sealed class Widget : Window
         _seg["red"].Poner("↓ " + (s.RedBajada is double rb ? Util.Velocidad(rb) : "–"), "", 100 * (s.RedBajada ?? 0) / maxRed, Nivel.Normal);
         if (s.Bateria is int bat) _seg["bat"].Poner($"{bat}%", s.Enchufado == true ? "⚡" : "", bat, N("bat"));
 
+        Franja(cfg.Ampliado);
         if (!cfg.Ampliado) return;
         _tab["cpu"].Anillo.Fijar(s.CpuUso, N("cpu"), s.CpuUso is double a1 ? $"{a1:0}%" : "–");
         _tab["ram"].Anillo.Fijar(s.RamPorc, N("ram"), $"{s.RamPorc:0}%");
@@ -458,6 +476,18 @@ sealed class Widget : Window
         _piePunto.Background = Tema.De(peor);
         _pieTexto.Text = _hallazgos.Count == 0 ? "Todo en orden"
             : $"{_hallazgos.Count} {(_hallazgos.Count == 1 ? "aviso" : "avisos")} · {_hallazgos[0].Corto}";
+    }
+
+    void Franja(bool ampliado)
+    {
+        var x = _hallazgos.FirstOrDefault();
+        bool ver = x != null && !ampliado;
+        _franja.Visibility = ver ? Visibility.Visible : Visibility.Collapsed;
+        if (!ver) return;
+        var col = Tema.De(x!.Nivel);
+        _franja.Background = Tema.Alfa(col, 34); _franja.BorderBrush = Tema.Alfa(col, 100);
+        _frTitulo.Text = "▲ " + x.Corto; _frTitulo.Foreground = col; _frIr.Foreground = col;
+        _frDatos.Text = string.Join(" · ", x.Datos.Take(2)) + (_hallazgos.Count > 1 ? $"  (+{_hallazgos.Count - 1})" : "");
     }
 
     static double Maximo(double[] d) { double m = 0; foreach (var v in d) if (!double.IsNaN(v) && v > m) m = v; return m; }
