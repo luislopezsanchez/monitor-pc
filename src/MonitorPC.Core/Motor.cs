@@ -40,6 +40,9 @@ public sealed class Motor : IDisposable
 
     readonly List<(int Orden, double Uso)> _hilos = [];
     readonly Dictionary<string, double> _motores = [];
+    readonly Dictionary<string, int> _engIdx = [];
+    readonly Dictionary<long, double> _pidEng = [];
+    readonly Dictionary<int, string?> _nomPid = [];
     readonly Dictionary<int, double> _lect = [], _escr = [];
     readonly Dictionary<int, double?> _tempIoctl = [];
     readonly Dictionary<int, long?> _tamDisco = [];
@@ -165,6 +168,8 @@ public sealed class Motor : IDisposable
             string luid = _gpuAd.Luid;
             _motores.Clear();
             var mot = _motores.GetAlternateLookup<ReadOnlySpan<char>>();
+            var eng = _engIdx.GetAlternateLookup<ReadOnlySpan<char>>();
+            _pidEng.Clear();
             _pdh.Recorrer(_cGpuMotor, (nom, v) =>
             {
                 if (!nom.Contains(luid, StringComparison.OrdinalIgnoreCase)) return;
@@ -173,6 +178,14 @@ public sealed class Motor : IDisposable
                 var k = nom[(i + 8)..];
                 mot.TryGetValue(k, out double a);
                 mot[k] = a + v;
+                // Por proceso: «pid_1234_luid_..._engtype_3D». Se suma por motor y luego se toma el motor más cargado.
+                if (v <= 0 || !nom.StartsWith("pid_")) return;
+                int f = nom[4..].IndexOf('_');
+                if (f <= 0 || !int.TryParse(nom.Slice(4, f), out int pid)) return;
+                if (!eng.TryGetValue(k, out int ix)) { ix = _engIdx.Count; eng[k] = ix; }
+                long clave = (long)pid * 64 + ix;
+                _pidEng.TryGetValue(clave, out double b);
+                _pidEng[clave] = b + v;
             });
             double? uso = _motores.Count > 0 ? Util.Porc(_motores.Values.Max()) : _sens.GpuCarga;
             double? ded = null, compartida = null;
@@ -221,6 +234,8 @@ public sealed class Motor : IDisposable
             _redPrevB = b; _redPrevS = s;
         });
 
+        IReadOnlyList<Proceso> topGpu = [];
+        Seguro(() => topGpu = ProcesosGpu());
         LecturaFps? fps = null;
         Seguro(() => fps = _fps.Leer());
 
@@ -234,7 +249,7 @@ public sealed class Motor : IDisposable
             RedBajada = bajada, RedSubida = subida, RedSesionBajada = _sesionB, RedSesionSubida = _sesionS,
             RedAdaptador = _redNombre, RedIp = _redIp, RedEnlaceMbps = _redEnlace,
             Bateria = _bateria, Enchufado = _enchufado,
-            Ventiladores = _sens.Ventiladores, TopCpu = _topCpu, TopRam = _topRam,
+            Ventiladores = _sens.Ventiladores, TopCpu = _topCpu, TopRam = _topRam, TopGpu = topGpu,
         };
 
         SCpu.Add(cpu); SRam.Add(ramTotal > 0 ? ins.RamPorc : null); SGpu.Add(gpu?.Uso);
@@ -302,6 +317,35 @@ public sealed class Motor : IDisposable
         _redIp = p?.GetIPProperties().UnicastAddresses.FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString();
     }
 
+    /// <summary>Junta las copias de un mismo programa, como el Administrador de tareas.</summary>
+    static List<Proceso> Agrupar(IEnumerable<Proceso> l, Func<Proceso, double> orden) =>
+        l.GroupBy(p => p.Nombre, StringComparer.OrdinalIgnoreCase)
+         .Select(g => new Proceso(g.Key, g.First().Id, Math.Min(100, g.Sum(x => x.Cpu)), g.Sum(x => x.Ram)) { Ids = g.Select(x => x.Id).ToArray() })
+         .OrderByDescending(orden).Take(8).ToList();
+
+    List<Proceso> ProcesosGpu()
+    {
+        var porPid = new Dictionary<int, double>();
+        foreach (var (clave, v) in _pidEng)
+        {
+            int pid = (int)(clave / 64);
+            if (!porPid.TryGetValue(pid, out double m) || v > m) porPid[pid] = v;
+        }
+        if (_nomPid.Count > 400) _nomPid.Clear();
+        var l = new List<Proceso>();
+        foreach (var (pid, v) in porPid.OrderByDescending(k => k.Value).Take(12))
+        {
+            if (v < 0.5) break;
+            if (!_nomPid.TryGetValue(pid, out var n))
+            {
+                try { using var p = Process.GetProcessById(pid); n = p.ProcessName; } catch { n = null; }
+                _nomPid[pid] = n;
+            }
+            if (n != null) l.Add(new Proceso(n, pid, Math.Min(100, v), 0));
+        }
+        return Agrupar(l, p => p.Cpu);
+    }
+
     void Procesos()
     {
         long ahora = Stopwatch.GetTimestamp();
@@ -326,7 +370,7 @@ public sealed class Motor : IDisposable
             finally { p.Dispose(); }
         }
         foreach (var id in _prevCpu.Keys.Where(k => !vistos.Contains(k)).ToList()) _prevCpu.Remove(id);
-        _topCpu = lista.OrderByDescending(p => p.Cpu).Take(8).ToList();
-        _topRam = lista.OrderByDescending(p => p.Ram).Take(8).ToList();
+        _topCpu = Agrupar(lista, p => p.Cpu);
+        _topRam = Agrupar(lista, p => p.Ram);
     }
 }

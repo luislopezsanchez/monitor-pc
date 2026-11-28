@@ -49,7 +49,12 @@ public sealed record Gpu(string Nombre, bool Dedicada, double? Uso, double? Vram
     double? Temp, double? Vatios, double? RelojNucleo, double? RelojMemoria, double? VentiladorRpm,
     IReadOnlyList<KeyValuePair<string, double>> Motores);
 
-public sealed record Proceso(string Nombre, int Id, double Cpu, long Ram);
+/// <summary>Un programa: si tiene varias copias abiertas (p. ej. tres «link») se suman y <see cref="Ids"/> las lista todas.</summary>
+public sealed record Proceso(string Nombre, int Id, double Cpu, long Ram)
+{
+    public int[] Ids { get; init; } = [];
+    public int Copias => Math.Max(1, Ids.Length);
+}
 
 public sealed record Ventilador(string Nombre, double Rpm);
 
@@ -95,6 +100,8 @@ public sealed class Instantanea
     public IReadOnlyList<Ventilador> Ventiladores { get; init; } = [];
     public IReadOnlyList<Proceso> TopCpu { get; init; } = [];
     public IReadOnlyList<Proceso> TopRam { get; init; } = [];
+    /// <summary>Procesos que más usan la GPU principal (en <see cref="Proceso.Cpu"/> va el % de GPU).</summary>
+    public IReadOnlyList<Proceso> TopGpu { get; init; } = [];
 
     public string MotivoSensorCpu => NivelSensores switch
     {

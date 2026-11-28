@@ -114,10 +114,10 @@ sealed class Segmento : Border
 
     public Segmento(string titulo, double ancho)
     {
-        MinWidth = ancho; Padding = new Thickness(6, 1, 6, 2); CornerRadius = new CornerRadius(7); Cursor = Cursors.Hand;
+        Width = ancho; Padding = new Thickness(6, 1, 6, 2); CornerRadius = new CornerRadius(7); Cursor = Cursors.Hand;
         Background = Brushes.Transparent; VerticalAlignment = VerticalAlignment.Center;
         _titulo = new TextBlock { Text = titulo, FontSize = 8.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave };
-        _valor = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto };
+        _valor = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto };
         _extra = new TextBlock { FontSize = 9.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 0, 0, 1), VerticalAlignment = VerticalAlignment.Bottom };
         var v = new StackPanel { Orientation = Orientation.Horizontal };
         v.Children.Add(_valor); v.Children.Add(_extra);
@@ -167,7 +167,7 @@ sealed class Pestana : Border
 sealed class Widget : Window
 {
     static readonly (string Clave, string Nombre, double Ancho)[] Mods =
-        [("cpu", "CPU", 42), ("ram", "RAM", 42), ("gpu", "GPU", 60), ("disco", "DISCO", 42), ("red", "RED", 70), ("bat", "BATERÍA", 50)];
+        [("cpu", "CPU", 48), ("ram", "RAM", 48), ("gpu", "GPU", 72), ("disco", "DISCO", 48), ("red", "RED", 86), ("bat", "BATERÍA", 58)];
 
     readonly Contexto _c;
     readonly Border _marco;
@@ -184,7 +184,15 @@ sealed class Widget : Window
     readonly TextBlock _avTitulo, _avDatos, _avIr, _subtitulo, _pieTexto;
     readonly TextBlock[] _hNombre = new TextBlock[4], _hValor = new TextBlock[4];
     readonly MiniGrafico _graf = new() { Height = 40, Margin = new Thickness(0, 8, 0, 2), Puntos = 120 };
-    readonly (Grid Fila, TextBlock Nombre, Barra Barra, TextBlock Valor)[] _filas = new (Grid, TextBlock, Barra, TextBlock)[5];
+    readonly FilaLista[] _filas = new FilaLista[5];
+    readonly TextBlock _leyenda = new() { FontSize = 10, Foreground = Tema.Suave, Margin = new Thickness(0, 0, 0, 2) };
+    readonly Hilos _hilos = new();
+    readonly StackPanel _hilosCaja = new();
+    readonly ListaDiscos _discos = new();
+    readonly Semana _semana = new();
+    readonly StackPanel _semanaCaja = new();
+    readonly StackPanel _todo = new();
+    DateTime _semanaLeida;
     readonly Border _piePunto = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
     List<Hallazgo> _hallazgos = [];
     // Franja bajo la barra: solo aparece cuando hay un aviso y el widget está reducido.
@@ -259,23 +267,15 @@ sealed class Widget : Window
             hechos.Children.Add(sp);
         }
         _subtitulo = new TextBlock { FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave, Margin = new Thickness(0, 8, 0, 3) };
+        _hilosCaja.Children.Add(new TextBlock { Text = "CARGA POR HILO", FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave, Margin = new Thickness(0, 8, 0, 4) });
+        _hilosCaja.Children.Add(_hilos);
+        _semanaCaja.Children.Add(new TextBlock { Text = "ÚLTIMOS 7 DÍAS", FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave, Margin = new Thickness(0, 10, 0, 3) });
+        _semanaCaja.Children.Add(_semana);
         var cont = new StackPanel();
-        cont.Children.Add(_aviso); cont.Children.Add(hechos); cont.Children.Add(_graf); cont.Children.Add(_subtitulo);
-        for (int i = 0; i < _filas.Length; i++)
-        {
-            var g = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
-            var n = new TextBlock { FontSize = 12, Foreground = Tema.Texto, TextTrimming = TextTrimming.CharacterEllipsis };
-            var b = new Barra { Height = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-            var v = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto, HorizontalAlignment = HorizontalAlignment.Right };
-            Grid.SetColumn(b, 1); Grid.SetColumn(v, 2);
-            g.Children.Add(n); g.Children.Add(b); g.Children.Add(v);
-            _filas[i] = (g, n, b, v);
-            cont.Children.Add(g);
-        }
-        var contenido = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(0, 0, 12, 12), Padding = new Thickness(12, 10, 12, 10), Child = cont };
+        cont.Children.Add(_aviso); cont.Children.Add(hechos); cont.Children.Add(_graf); cont.Children.Add(_leyenda);
+        cont.Children.Add(_hilosCaja); cont.Children.Add(_subtitulo); cont.Children.Add(_discos);
+        for (int i = 0; i < _filas.Length; i++) { _filas[i] = new FilaLista(); cont.Children.Add(_filas[i]); }
+        cont.Children.Add(_semanaCaja);        var contenido = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(0, 0, 12, 12), Padding = new Thickness(12, 10, 12, 10), Child = cont };
 
         _pieTexto = new TextBlock { FontSize = 11.5, Foreground = Tema.Suave, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         var panel = new Border
@@ -304,9 +304,8 @@ sealed class Widget : Window
         _franja.SetBinding(WidthProperty, new System.Windows.Data.Binding("ActualWidth") { Source = barra });
         _franja.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => _c.AbrirPanel("Diagnóstico")); };
 
-        var todo = new StackPanel();
-        todo.Children.Add(barra); todo.Children.Add(_franja); todo.Children.Add(_detalle);
-        _marco = new Border { BorderThickness = new Thickness(1), BorderBrush = Tema.Borde, Child = todo };
+        _todo.Children.Add(barra); _todo.Children.Add(_franja); _todo.Children.Add(_detalle);
+        _marco = new Border { BorderThickness = new Thickness(1), BorderBrush = Tema.Borde, Child = _todo };
         _marco.MouseLeftButtonDown += (_, _) => ArrastrarOClic(null);
         // El círculo va por encima de la barra y sobresale de su alto.
         _marco.Margin = new Thickness(24, 4, 0, 0);
@@ -427,6 +426,11 @@ sealed class Widget : Window
             sep.Visibility = ver && !primero ? Visibility.Visible : Visibility.Collapsed;
             if (ver) primero = false;
         }
+        // Ancho fijo del widget: margen del círculo + valores visibles + separadores + botón. Nada lo puede ensanchar.
+        double ancho = 26 + 25 + 5;
+        int vis = 0;
+        foreach (var (clave, _, w) in Mods) if (Ver(clave)) { ancho += w; vis++; }
+        _todo.Width = ancho + 5 * Math.Max(0, vis - 1);
         foreach (var (clave, p) in _tab) p.Visibility = Ver(clave) ? Visibility.Visible : Visibility.Collapsed;
         if (!_tab.TryGetValue(cfg.Pestana, out var act) || act.Visibility != Visibility.Visible)
             cfg.Pestana = _tab.FirstOrDefault(t => t.Value.Visibility == Visibility.Visible).Key ?? "cpu";
@@ -492,58 +496,87 @@ sealed class Widget : Window
 
     static double Maximo(double[] d) { double m = 0; foreach (var v in d) if (!double.IsNaN(v) && v > m) m = v; return m; }
 
+    static string Leyenda(TextBlock t, string a, Brush ca, string b, Brush cb)
+    {
+        t.Inlines.Clear();
+        t.Inlines.Add(new System.Windows.Documents.Run("━ ") { Foreground = ca });
+        t.Inlines.Add(new System.Windows.Documents.Run(a + "     "));
+        t.Inlines.Add(new System.Windows.Documents.Run("━ ") { Foreground = cb });
+        t.Inlines.Add(new System.Windows.Documents.Run(b));
+        return a;
+    }
+
     void Detalle(Instantanea s, string tab, Nivel n)
     {
         var m = _c.Motor;
+        var cfg = _c.Config;
         const double GiB = 1073741824;
         (string, string?)[] hechos;
-        var filas = new List<(string Nombre, double Porc, string Valor)>();
-        _graf.Serie2 = null; _graf.Fijo100 = true; _graf.Trazo = Tema.De(n);
+        var filas = new List<(string Nombre, double Porc, string Valor, Proceso? P)>();
+        _graf.Serie2 = null; _graf.Fijo100 = true; _graf.Trazo = Tema.De(n); _graf.Trazo2 = Tema.Ambar;
+        bool leyenda = false, hilos = false, discos = false, semana = false;
+        void Procesos(IReadOnlyList<Proceso> l, Func<Proceso, double> v, Func<Proceso, string> texto, string vacio)
+        {
+            double max = Math.Max(0.001, l.Count > 0 ? l.Max(v) : 1);
+            foreach (var p in l.Take(5)) filas.Add((p.Nombre, 100 * v(p) / max, texto(p), p));
+            if (filas.Count == 0) filas.Add((vacio, 0, "", null));
+        }
         switch (tab)
         {
             case "ram":
                 hechos = [("En uso", Util.Tam(s.RamUsada)), ("Disponible", Util.Tam(s.RamTotal - s.RamUsada)),
                     ("En caché", s.RamCache is double ca ? Util.Tam(ca) : null), ("Comprometida", s.RamComprometida is double co ? Util.Tam(co) : null)];
-                _graf.Serie = m.SRam; _subtitulo.Text = "PROCESOS CON MÁS MEMORIA";
-                double mr = s.TopRam.Count > 0 ? s.TopRam[0].Ram : 1;
-                foreach (var p in s.TopRam.Take(4)) filas.Add((p.Nombre, 100.0 * p.Ram / mr, Util.Tam(p.Ram)));
-                if (filas.Count == 0) filas.Add(("Calculando…", 0, ""));
+                _graf.Serie = m.SRam; _subtitulo.Text = "PROGRAMAS CON MÁS MEMORIA";
+                Procesos(s.TopRam, p => p.Ram, p => Util.Tam(p.Ram), "Calculando…");
                 break;
             case "gpu":
                 var g = s.Gpu;
                 hechos = [("Temperatura", g?.Temp is double t ? $"{t:0} °C" : null),
                     ("VRAM", g is { VramUsada: double vu, VramTotal: double vt } ? $"{vu / GiB:0.0} / {vt / GiB:0.0} GB" : null),
-                    ("Consumo", g?.Vatios is double w ? $"{w:0} W" : null), ("FPS", s.Fps is { } f ? $"{f.Fps:0}" : null)];
-                _graf.Serie = m.SGpu; _subtitulo.Text = "USO POR MOTOR";
-                foreach (var mo in (g?.Motores ?? []).Take(4)) filas.Add((mo.Key, mo.Value, $"{mo.Value:0} %"));
-                if (filas.Count == 0) filas.Add(("En reposo", 0, ""));
+                    ("Consumo", g?.Vatios is double w ? $"{w:0} W" : null), ("FPS", s.Fps is { } f ? $"{f.Fps:0} · {f.App}" : null)];
+                _graf.Serie = m.SGpu; _graf.Serie2 = m.STempGpu; _graf.Trazo = Tema.Cian;
+                _graf.Trazo2 = Tema.De(Util.NivelDe(g?.Temp, 80, 90));
+                Leyenda(_leyenda, "uso", Tema.Cian, "temperatura (°C)", _graf.Trazo2); leyenda = true;
+                _subtitulo.Text = "PROGRAMAS QUE MÁS USAN LA GRÁFICA";
+                Procesos(s.TopGpu, p => p.Cpu, p => $"{p.Cpu:0} %", "Ningún programa la usa ahora");
                 break;
             case "disco":
                 var d = s.DiscoSistema;
                 hechos = [($"Libre en {s.VolumenSistema?.Letra}", s.VolumenSistema is { } v ? Util.Tam(v.Libre) : null), ("Temperatura", d?.Temp is double td ? $"{td:0} °C" : null),
                     ("Lectura", d?.Lectura is double le ? Util.Velocidad(le) : null), ("Escritura", d?.Escritura is double es ? Util.Velocidad(es) : null)];
                 _graf.Serie = m.SLectura; _graf.Serie2 = m.SEscritura; _graf.Fijo100 = false; _graf.MinEscala = 2 * 1048576; _graf.Trazo = Tema.Cian;
-                _subtitulo.Text = "UNIDADES";
-                foreach (var vol in s.Discos.SelectMany(x => x.Volumenes).OrderBy(x => x.Letra).Take(5))
-                    filas.Add(($"{vol.Letra} {vol.Etiqueta}".Trim(), vol.PorcUsado, $"{vol.PorcUsado:0} %"));
+                Leyenda(_leyenda, "lectura", Tema.Cian, "escritura", Tema.Ambar); leyenda = true;
+                _subtitulo.Text = "DISCOS"; discos = true;
+                _discos.Fijar(s, cfg);
                 break;
             case "red":
                 hechos = [("Descarga", s.RedBajada is double b ? Util.Velocidad(b) : null), ("Subida", s.RedSubida is double su ? Util.Velocidad(su) : null),
                     ("Enlace", s.RedEnlaceMbps is long e ? (e >= 1000 ? $"{e / 1000.0:0.#} Gb/s" : $"{e} Mb/s") : null), ("IP local", s.RedIp)];
                 _graf.Serie = m.SBajada; _graf.Serie2 = m.SSubida; _graf.Fijo100 = false; _graf.MinEscala = 100 * 1024; _graf.Trazo = Tema.Cian;
+                Leyenda(_leyenda, "descarga", Tema.Cian, "subida", Tema.Ambar); leyenda = true;
                 _subtitulo.Text = "ESTA SESIÓN";
                 double ms = Math.Max(1, Math.Max(s.RedSesionBajada, s.RedSesionSubida));
-                filas.Add(("Recibido", 100 * s.RedSesionBajada / ms, Util.Tam(s.RedSesionBajada)));
-                filas.Add(("Enviado", 100 * s.RedSesionSubida / ms, Util.Tam(s.RedSesionSubida)));
+                filas.Add(("Recibido", 100 * s.RedSesionBajada / ms, Util.Tam(s.RedSesionBajada), null));
+                filas.Add(("Enviado", 100 * s.RedSesionSubida / ms, Util.Tam(s.RedSesionSubida), null));
+                semana = _c.Historial != null;
+                if (semana && (DateTime.Now - _semanaLeida).TotalSeconds >= 30)
+                {
+                    _semanaLeida = DateTime.Now;
+                    try { _semana.Fijar(_c.Historial!.RedPorDia(7)); } catch (Exception ex) { Programa.Registrar(ex); }
+                }
                 break;
             default:
                 var ven = s.Ventiladores.FirstOrDefault(x => x.Rpm > 0);
                 hechos = [("Temperatura", s.CpuTemp is double tc ? $"{tc:0} °C" : null), ("Consumo", s.CpuVatios is double wc ? $"{wc:0} W" : null),
                     ("Frecuencia", s.CpuGhz is double gh ? $"{gh:0.0} GHz" : null), ("Ventilador", ven != null ? $"{ven.Rpm:0} rpm" : null)];
-                _graf.Serie = m.SCpu; _subtitulo.Text = "PROCESOS CON MÁS CPU";
-                double mc = Math.Max(1, s.TopCpu.Count > 0 ? s.TopCpu[0].Cpu : 1);
-                foreach (var p in s.TopCpu.Take(4)) filas.Add((p.Nombre, 100 * p.Cpu / mc, $"{p.Cpu:0.0} %"));
-                if (filas.Count == 0) filas.Add(("Calculando…", 0, ""));
+                // Uso y temperatura juntos: deja ver si el calor viene de la carga o de la refrigeración.
+                _graf.Serie = m.SCpu; _graf.Serie2 = m.STempCpu; _graf.Trazo = Tema.Cian;
+                _graf.Trazo2 = Tema.De(Util.NivelDe(s.CpuTemp, cfg.TempAdv, cfg.TempCrit));
+                Leyenda(_leyenda, "uso", Tema.Cian, "temperatura (°C)", _graf.Trazo2); leyenda = true;
+                hilos = s.CpuHilos.Count > 0;
+                _hilos.Fijar(s.CpuHilos);
+                _subtitulo.Text = "PROGRAMAS CON MÁS CPU";
+                Procesos(s.TopCpu, p => p.Cpu, p => $"{p.Cpu:0.0} %", "Calculando…");
                 break;
         }
         for (int i = 0; i < 4; i++)
@@ -551,18 +584,18 @@ sealed class Widget : Window
             _hNombre[i].Text = hechos[i].Item1;
             _hValor[i].Text = hechos[i].Item2 ?? "—";
             _hValor[i].Foreground = hechos[i].Item2 == null ? Tema.Suave : Tema.Texto;
+            _hValor[i].ToolTip = hechos[i].Item2;
         }
         _graf.Refrescar();
+        _leyenda.Visibility = leyenda ? Visibility.Visible : Visibility.Collapsed;
+        _hilosCaja.Visibility = hilos ? Visibility.Visible : Visibility.Collapsed;
+        _discos.Visibility = discos ? Visibility.Visible : Visibility.Collapsed;
+        _semanaCaja.Visibility = semana ? Visibility.Visible : Visibility.Collapsed;
         for (int i = 0; i < _filas.Length; i++)
         {
-            var f = _filas[i];
-            f.Fila.Visibility = i < filas.Count ? Visibility.Visible : Visibility.Collapsed;
-            if (i >= filas.Count) continue;
-            f.Nombre.Text = filas[i].Nombre; f.Valor.Text = filas[i].Valor;
-            f.Barra.Fijar(filas[i].Porc, Nivel.Normal);
-            f.Barra.Visibility = filas[i].Valor.Length > 0 ? Visibility.Visible : Visibility.Hidden;
+            _filas[i].Visibility = i < filas.Count ? Visibility.Visible : Visibility.Collapsed;
+            if (i < filas.Count) _filas[i].Poner(filas[i].Nombre, filas[i].Porc, filas[i].Valor, filas[i].P);
         }
-
         var x1 = _hallazgos.FirstOrDefault(h => h.Modulo == tab || (tab == "disco" && h.Modulo == "disco2"));
         _aviso.Visibility = x1 != null ? Visibility.Visible : Visibility.Collapsed;
         if (x1 == null) return;

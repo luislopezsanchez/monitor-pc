@@ -12,6 +12,9 @@ public sealed class Historial : IDisposable
     readonly double[] _suma = new double[Columnas.Length];
     readonly int[] _cnt = new int[Columnas.Length];
     long _minuto = -1;
+    // Tráfico de red por día: se acumula en memoria y se vuelca cada minuto.
+    double _redB, _redS;
+    string? _redDia;
 
     public static string RutaPorDefecto => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonitorPC", "historial.db");
@@ -23,6 +26,10 @@ public sealed class Historial : IDisposable
         _c.Open();
         Ejecutar($"create table if not exists minuto (t integer primary key, {string.Join(", ", Columnas.Select(c => c + " real"))})");
         Ejecutar($"delete from minuto where t < {DateTimeOffset.Now.AddDays(-30).ToUnixTimeSeconds()}");
+        Ejecutar("create table if not exists red_dia (dia text primary key, bajada real, subida real)");
+        // Días anteriores a esta tabla: se estiman con el historial por minuto (media por segundo × 60).
+        Ejecutar("insert or ignore into red_dia select date(t, 'unixepoch', 'localtime'), sum(bajada) * 60, sum(subida) * 60 from minuto where bajada is not null group by 1");
+        Ejecutar($"delete from red_dia where dia < '{DateTime.Now.AddDays(-60):yyyy-MM-dd}'");
     }
 
     void Ejecutar(string sql) { using var k = _c.CreateCommand(); k.CommandText = sql; k.ExecuteNonQuery(); }
@@ -33,6 +40,9 @@ public sealed class Historial : IDisposable
         {
             long m = s.Hora.Ticks / TimeSpan.TicksPerMinute;
             if (m != _minuto) { Volcar(); _minuto = m; }
+            string dia = s.Hora.ToString("yyyy-MM-dd");
+            if (_redDia != dia) { VolcarRed(); _redDia = dia; }
+            _redB += s.RedBajada ?? 0; _redS += s.RedSubida ?? 0;
             var g = s.Gpu;
             double?[] v =
             [
@@ -45,8 +55,45 @@ public sealed class Historial : IDisposable
         }
     }
 
+    void VolcarRed()
+    {
+        if (_redDia == null || (_redB == 0 && _redS == 0)) return;
+        using var k = _c.CreateCommand();
+        k.CommandText = "insert into red_dia values ($d, $b, $s) on conflict(dia) do update set bajada = bajada + excluded.bajada, subida = subida + excluded.subida";
+        k.Parameters.AddWithValue("$d", _redDia); k.Parameters.AddWithValue("$b", _redB); k.Parameters.AddWithValue("$s", _redS);
+        k.ExecuteNonQuery();
+        _redB = _redS = 0;
+    }
+
+    /// <summary>Bytes recibidos y enviados por día en los últimos <paramref name="dias"/> días (hoy incluido). Null = sin datos ese día.</summary>
+    public List<(DateTime Dia, double? Bajada, double? Subida)> RedPorDia(int dias)
+    {
+        var datos = new Dictionary<string, (double, double)>();
+        lock (_l)
+        {
+            using var k = _c.CreateCommand();
+            k.CommandText = "select dia, bajada, subida from red_dia where dia >= $d";
+            k.Parameters.AddWithValue("$d", DateTime.Today.AddDays(1 - dias).ToString("yyyy-MM-dd"));
+            using var rd = k.ExecuteReader();
+            while (rd.Read()) datos[rd.GetString(0)] = (rd.GetDouble(1), rd.GetDouble(2));
+            if (_redDia != null && (_redB > 0 || _redS > 0))
+            {
+                datos.TryGetValue(_redDia, out var p);
+                datos[_redDia] = (p.Item1 + _redB, p.Item2 + _redS);
+            }
+        }
+        var r = new List<(DateTime, double?, double?)>();
+        for (int i = dias - 1; i >= 0; i--)
+        {
+            var d = DateTime.Today.AddDays(-i);
+            r.Add(datos.TryGetValue(d.ToString("yyyy-MM-dd"), out var v) ? (d, v.Item1, v.Item2) : (d, null, null));
+        }
+        return r;
+    }
+
     void Volcar()
     {
+        VolcarRed();
         if (_minuto < 0 || _cnt.All(c => c == 0)) return;
         using var k = _c.CreateCommand();
         k.CommandText = $"insert or replace into minuto values ($t, {string.Join(", ", Columnas.Select((_, i) => "$v" + i))})";

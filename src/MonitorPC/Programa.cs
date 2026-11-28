@@ -199,7 +199,9 @@ static class Programa
         try
         {
             Directory.CreateDirectory(dir);
-            await Task.Delay(4000);
+            // Espera a la primera muestra (como administrador los sensores tardan más en abrirse).
+            for (int i = 0; i < 40 && ctx.Motor.Ultima == null; i++) await Task.Delay(500);
+            await Task.Delay(3000);
             Foto(ctx.Widget, Path.Combine(dir, "widget.png"));
             foreach (var s in PanelVentana.Secciones)
             {

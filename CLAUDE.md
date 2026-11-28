@@ -53,6 +53,9 @@ Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en 
   Diseño acordado con el propietario sobre la maqueta `maqueta\index.html` (vista previa `monitor-maqueta`, puerto 5195).
 - `Reglas.cs`: diagnóstico que cruza datos (p. ej. CPU caliente con poco consumo = refrigeración). Lo usan el widget y la
   sección Diagnóstico del panel. La temperatura de CPU se promedia 10 s.
+- 0.4.0: ancho fijo (suma de los valores visibles), 5 programas agrupados por nombre con ✕ para cerrarlos (con confirmación;
+  procesos de Windows protegidos), GPU por proceso, discos por unidad física con temperatura y vida, red por día (tabla
+  `red_dia`; los días anteriores se estiman del historial por minuto).
 - El diseño se itera primero en la maqueta y luego se lleva al programa. El panel aún tiene el estilo antiguo.
 
 ## Pendiente
