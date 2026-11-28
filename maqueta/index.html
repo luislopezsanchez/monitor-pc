@@ -115,12 +115,53 @@ svg.spark{display:block;width:100%;height:20px;margin-top:3px}
 .tar .g{font:600 26px/1.1 "Segoe UI Variable Display","Segoe UI"}
 .tar .g small{font-size:13px;color:var(--mut);font-weight:400}
 .tar .d{color:var(--mut);font-size:12px;margin-top:2px}
+
+/* ---------- Widget: barra compacta + vista ampliada ---------- */
+@keyframes baja{from{opacity:0;transform:translateY(-8px)}}
+.wx{width:520px;max-width:100%;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
+.bx{display:flex;align-items:center;gap:2px;height:54px;padding:0 8px 0 6px;background:rgba(17,21,27,.95);border:1px solid var(--line);border-radius:27px}
+.wx.ab .bx{border-radius:20px 20px 0 0;border-bottom-color:transparent}
+.orbe{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,#0f1318);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);cursor:pointer;flex:none;margin-right:4px}
+.orbe.crit{animation:halo 1.4s infinite}
+.sg{flex:1;min-width:0;padding:5px 10px 6px;border-radius:10px;cursor:pointer;position:relative}
+.sg+.sg::before{content:"";position:absolute;left:-1px;top:10px;bottom:10px;width:1px;background:var(--line)}
+.sg:hover,.sg.on{background:#1c232d}
+.sg .t{font-size:9.5px;letter-spacing:.08em;font-weight:600;color:var(--mut)}
+.sg .v{font:600 15px/1.2 "Segoe UI Variable Display","Segoe UI";white-space:nowrap}
+.sg .v small{font-size:11px;font-weight:600;margin-left:6px;color:var(--mut)}
+.sg.warn .v small,.sg.crit .v small,.sg.warn .t,.sg.crit .t{color:var(--c)}
+.sg.crit .v small{animation:pulso 1.2s infinite}
+.sg .ln{height:2px;background:#2a323d;border-radius:2px;margin-top:3px;overflow:hidden}
+.sg .ln i{display:block;height:100%;background:var(--c);border-radius:2px;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.mas{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#1a2029;color:var(--txt);cursor:pointer;flex:none;margin-left:4px;display:grid;place-items:center;padding:0}
+.mas:hover{background:var(--ac);color:#06100f;border-color:var(--ac)}
+.wx.ab .mas svg{transform:rotate(180deg)}
+.dx{background:rgba(17,21,27,.95);border:1px solid var(--line);border-top:0;border-radius:0 0 20px 20px;padding:2px 10px 10px}
+.dx.ent{animation:baja .22s ease-out}
+.tbs{display:flex;gap:4px}
+.tb{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 7px;border-radius:12px 12px 0 0;cursor:pointer;font-size:10px;font-weight:600;letter-spacing:.08em;color:var(--mut);border-top:2px solid transparent}
+.tb:hover{background:#161c24}
+.tb.on{background:var(--card2);color:var(--txt);border-top-color:var(--c)}
+.ct{background:var(--card2);border-radius:0 0 12px 12px;padding:12px 14px}
+.av{display:flex;gap:10px;align-items:center;background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:9px;padding:7px 10px;margin-bottom:11px;cursor:pointer;font-size:12px}
+.av b{color:var(--c)}.av span{color:#c4ccd6}.av u{margin-left:auto;text-decoration:none;color:var(--c);font-weight:600;white-space:nowrap}
+.hechos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.hechos small{display:block;font-size:10.5px;color:var(--mut)}
+.hechos b{font:600 15px "Segoe UI Variable Display","Segoe UI"}
+svg.gr{display:block;width:100%;height:50px;margin:10px 0 4px}
+.st{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:600;margin:8px 0 3px}
+.lr{display:grid;grid-template-columns:1fr 110px 62px;gap:10px;align-items:center;padding:3px 0;font-size:12.5px}
+.lr .lb{height:4px;background:#2a323d;border-radius:3px;overflow:hidden}.lr .lb i{display:block;height:100%;background:var(--c);border-radius:3px}
+.lr b{text-align:right;font-weight:600}
+.pie{display:flex;align-items:center;gap:8px;margin:10px 4px 0;color:var(--mut);font-size:12px}
+.pie i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.pie button{margin-left:auto;background:#1a2029;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font:inherit;cursor:pointer}
+.pie button:hover{border-color:var(--ac)}
 </style>
 </head>
 <body>
 <div class="barra">
-  <div class="grupo" id="gProp"><b>Widget</b>
-    <button data-v="A">A · Columna</button><button data-v="B">B · Píldora</button><button data-v="C">C · Instrumentos</button></div>
+  <div class="grupo" id="gProp"><b>Widget</b><span style="color:var(--mut)">pulsa ⌄ o un valor para ampliar</span></div>
   <div class="grupo" id="gEsc"><b>Escenario</b>
     <button data-v="calor">CPU caliente (hoy)</button><button data-v="normal">Todo en orden</button><button data-v="disco">Disco casi lleno</button></div>
   <div class="grupo" id="gAc"><b>Acento</b></div>
@@ -130,7 +171,7 @@ svg.spark{display:block;width:100%;height:20px;margin-top:3px}
   <div class="col">
     <div class="titulo">Widget de escritorio</div>
     <div id="widget"></div>
-    <div class="nota" id="notaW"></div>
+    <div class="nota" style="max-width:520px">Barra compacta por defecto. El círculo de la izquierda es el estado general: cambia de color y late si algo requiere atención. Cada valor abre su detalle; «Panel completo» abre la ventana grande.</div>
   </div>
   <div class="col" style="flex:1;min-width:320px">
     <div class="titulo">Panel</div>
@@ -200,44 +241,62 @@ function spark(d, max = 100) {
   return `<svg class="spark" viewBox="0 0 200 20" preserveAspectRatio="none"><polygon points="${pts[0].split(',')[0]},20 ${pts.join(' ')} 200,20" fill="var(--c)" opacity=".16"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--c)" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
-/* ---- Widgets ---- */
-function widgetA(h) {
-  const g = peor(h), f = (m, t, aroHtml, v, hist, sub, max) => { const n = niv(h, m), c = causa(h, m);
-    return `<div class="fila ${n}" data-ir="${c ? 'diag' : 'res'}">${aroHtml}<div><div class="cab"><span class="t">${t}</span><span class="v num">${v}</span></div>
-    ${c ? `<div class="causa">▲ ${c} · ver qué hacer</div>` : spark(hist, max)}${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`; };
-  const cal = s.temp >= 85;
-  return `<div class="wA"><div class="estado ${g}"><i></i>${g == 'ok' ? 'Todo en orden' : g == 'crit' ? 'Requiere atención' : 'Conviene revisar'}<span>${h.length ? h.length + (h.length > 1 ? ' avisos' : ' aviso') : 'sin avisos'}</span></div>
-  ${f('cpu', 'CPU', cal ? aro(s.temp, s.temp.toFixed(0), '°C') : aro(s.cpu, s.cpu.toFixed(0), '%'), cal ? `uso ${s.cpu.toFixed(0)} %` : `${s.temp.toFixed(0)} °C`, H.cpu)}
-  ${f('ram', 'MEMORIA', aro(s.ram, s.ram.toFixed(0), '%'), `${(s.ram * .318).toFixed(1).replace('.',',')} / 31,8 GB`, H.ram)}
-  ${f('gpu', 'GPU', aro(s.gpu, s.gpu.toFixed(0), '%'), `${s.gput.toFixed(0)} °C`, H.gpu, 'VRAM 1,3 / 15,7 GB')}
-  ${f('disco', 'DISCO C:', aro(s.disco, s.disco, '%'), `${String(s.libre).replace(".",",")} GB libres`, H.disco)}
-  ${f('red', 'RED', `<svg class="aro" width="50" height="50"><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" style="font-size:18px;fill:var(--mut)">⇅</text></svg>`, '↓ ' + vel(s.baja), H.red, '↑ ' + vel(s.sube))}
-  </div>`;
+/* ---- Widget: barra compacta + vista ampliada ---- */
+let abierto = false, tab = 'cpu', recien = false;
+const prev = {};
+// Anima de un valor al siguiente aunque se vuelva a dibujar todo cada segundo.
+function an(k, prop, val) { const p = prev[k] ?? val; prev[k] = val; return `data-an="${prop}|${val}" style="${prop}:${p}"`; }
+function anillo(k, p, txt, tam = 50, gros = 5) {
+  const r = tam / 2 - gros, c = 2 * Math.PI * r;
+  return `<svg class="aro" width="${tam}" height="${tam}" viewBox="0 0 ${tam} ${tam}"><circle cx="${tam / 2}" cy="${tam / 2}" r="${r}" fill="none" stroke="#2a323d" stroke-width="${gros}"/>
+  <circle class="p" cx="${tam / 2}" cy="${tam / 2}" r="${r}" fill="none" stroke="var(--c)" stroke-width="${gros}" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" ${an(k, 'stroke-dashoffset', (c * (1 - Math.min(1, p / 100))).toFixed(1))} transform="rotate(-90 ${tam / 2} ${tam / 2})"/>
+  <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" style="font-size:${tam / 4}px">${txt}</text></svg>`;
 }
-function widgetB(h) {
-  const sg = (m, t, v, p) => `<div class="seg ${niv(h, m)}" data-ir="${causa(h, m) ? 'diag' : 'res'}"><div class="m"><i style="height:${p}%"></i></div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`;
-  const c = h[0];
-  return `<div><div class="wB">${sg('cpu', 'CPU', s.temp.toFixed(0) + '°', s.temp)}${sg('ram', 'RAM', s.ram.toFixed(0) + '%', s.ram)}${sg('gpu', 'GPU', s.gput.toFixed(0) + '°', s.gput)}${sg('disco', 'C:', s.disco + '%', s.disco)}${sg('red', 'RED', '↓' + vel(s.baja), Math.min(100, s.baja / 8))}</div>
-  ${c ? `<div><div class="wBaviso" data-ir="diag"><b>▲ ${c.corto}</b> ${c.chips[0]} · ver qué hacer</div></div>` : ''}</div>`;
+const LOGO = `<svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8" fill="none" stroke="#3a4450" stroke-width="3"/><circle cx="11" cy="11" r="8" fill="none" stroke="var(--c)" stroke-width="3" stroke-linecap="round" stroke-dasharray="35 99" transform="rotate(-90 11 11)"/></svg>`;
+const fila = (n, p, v) => `<div class="lr"><span>${n}</span><div class="lb"><i style="width:${Math.min(100, p)}%"></i></div><b class="num">${v}</b></div>`;
+const hechos = l => `<div class="hechos">${l.map(x => `<div><small>${x[0]}</small><b class="num">${x[1]}</b></div>`).join('')}</div>`;
+const gb = p => (p * .318).toFixed(1).replace('.', ',');
+
+function widget(h) {
+  const g = peor(h);
+  const sg = (m, t, v, extra, p) => `<div class="sg ${niv(h, m)} ${abierto && tab == m ? 'on' : ''}" data-tab="${m}"><div class="t">${t}</div><div class="v num">${v}${extra ? `<small>${extra}</small>` : ''}</div><div class="ln"><i ${an('ln' + m, 'width', p.toFixed(0) + '%')}></i></div></div>`;
+  return `<div class="wx ${abierto ? 'ab' : ''}"><div class="bx">
+  <div class="orbe ${g}" data-ir="diag" title="${g == 'ok' ? 'Todo en orden' : h.length + ' aviso(s): ver diagnóstico'}">${LOGO}</div>
+  ${sg('cpu', 'CPU', s.cpu.toFixed(0) + '%', s.temp.toFixed(0) + '°', s.cpu)}
+  ${sg('ram', 'RAM', s.ram.toFixed(0) + '%', '', s.ram)}
+  ${sg('gpu', 'GPU', s.gpu.toFixed(0) + '%', s.gput.toFixed(0) + '°', s.gpu)}
+  ${sg('disco', 'DISCO', s.disco + '%', '', s.disco)}
+  ${sg('red', 'RED', '↓ ' + vel(s.baja), '', Math.min(100, s.baja / 8))}
+  <button class="mas" data-abrir title="${abierto ? 'Reducir' : 'Ampliar'}"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>${abierto ? detalle(h) : ''}</div>`;
 }
-function widgetC(h) {
-  // El foco es siempre lo que más atención necesita; si nada falla, la temperatura de la CPU.
-  const c = h[0], m = c ? c.mod : 'cpu', n = c ? c.n : 'ok';
-  const F = { cpu: [s.temp, s.temp.toFixed(0) + '°', 'CPU'], disco: [s.disco, s.disco + '%', 'DISCO C:'], ram: [s.ram, s.ram.toFixed(0) + '%', 'MEMORIA'] }[m];
-  const r = 66, L = 2 * Math.PI * r * .75;
-  const cas = (mm, t, v, u, hist) => `<div class="cas ${niv(h, mm)}" data-ir="res"><div class="t">${t}</div><div class="v num">${v}<small> ${u}</small></div>${spark(hist)}</div>`;
-  return `<div class="wC"><div class="foco ${n}" data-ir="${c ? 'diag' : 'res'}"><svg width="160" height="150" viewBox="0 0 160 160"><g transform="rotate(135 80 80)">
-  <circle cx="80" cy="80" r="${r}" fill="none" stroke="#2a323d" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L} 999"/>
-  <circle class="arco" cx="80" cy="80" r="${r}" fill="none" stroke="var(--c)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L} 999" stroke-dashoffset="${L * (1 - Math.min(1, F[0] / 100))}"/></g></svg>
-  <div class="c"><div class="g num">${F[1]}</div><div class="l">${F[2]}</div><div class="e">${c ? '▲ ' + c.corto : 'Todo en orden'}</div></div></div>
-  <div class="cuad">${cas('cpu', 'CPU', s.cpu.toFixed(0), '%', H.cpu)}${cas('ram', 'MEMORIA', s.ram.toFixed(0), '%', H.ram)}${cas('gpu', 'GPU', s.gput.toFixed(0), '°C', H.gpu)}${cas('disco', 'DISCO C:', String(s.libre).replace('.',','), 'GB', H.disco)}</div>
-  <div class="red"><span class="num">↓ ${vel(s.baja)}</span><svg><line x1="0" y1="7" x2="100%" y2="7"/></svg><span class="num">↑ ${vel(s.sube)}</span></div></div>`;
+
+function detalle(h) {
+  const T = [['cpu', 'CPU', s.cpu, s.cpu.toFixed(0) + '%'], ['ram', 'RAM', s.ram, s.ram.toFixed(0) + '%'], ['gpu', 'GPU', s.gpu, s.gpu.toFixed(0) + '%'], ['disco', 'DISCO', s.disco, s.disco + '%'], ['red', 'RED', Math.min(100, s.baja / 8), '⇅']];
+  const x = h.find(a => a.mod == tab), n = niv(h, tab);
+  const C = {
+    cpu: () => hechos([['Temperatura', s.temp.toFixed(0) + ' °C'], ['Consumo', s.w.toFixed(0) + ' W'], ['Frecuencia', '4,6 GHz'], ['Ventilador', s.fan.toFixed(0) + ' rpm']]) + graf(H.cpu) +
+      `<div class="st">Procesos con más CPU</div>` + fila('vmware-vmx', s.cpu * 1.6, (s.cpu * .4).toFixed(0) + ' %') + fila('rustc', s.cpu * 1.1, (s.cpu * .27).toFixed(0) + ' %') + fila('msedge', s.cpu * .5, (s.cpu * .12).toFixed(0) + ' %') + fila('claude', s.cpu * .3, (s.cpu * .08).toFixed(0) + ' %'),
+    ram: () => hechos([['En uso', gb(s.ram) + ' GB'], ['Disponible', gb(100 - s.ram) + ' GB'], ['En caché', '10,2 GB'], ['Comprometida', '32,6 GB']]) + graf(H.ram) +
+      `<div class="st">Procesos con más memoria</div>` + fila('vmware-vmx', 80, '3,3 GB') + fila('rustc', 34, '1,4 GB') + fila('Memory Compression', 31, '1,3 GB') + fila('claude', 17, '694 MB'),
+    gpu: () => hechos([['Temperatura', s.gput.toFixed(0) + ' °C'], ['VRAM', '1,3 / 15,7 GB'], ['Consumo', '13 W'], ['FPS', '—']]) + graf(H.gpu) +
+      `<div class="st">Uso por motor</div>` + fila('3D', s.gpu, s.gpu.toFixed(0) + ' %') + fila('Copia', 1, '1 %'),
+    disco: () => hechos([['Libre en C:', String(s.libre).replace('.', ',') + ' GB'], ['Temperatura', s.dtemp + ' °C'], ['Lectura', '1,2 MB/s'], ['Escritura', '340 KB/s']]) + graf(H.disco) +
+      `<div class="st">Unidades</div>` + fila('C: Sistema', s.disco, s.disco + ' %') + fila('D: STEAM', 89, '89 %') + fila('E: ZORIN', 1, '0 %') + fila('F: DATOS', 76, '76 %'),
+    red: () => hechos([['Descarga', vel(s.baja)], ['Subida', vel(s.sube)], ['Enlace', '1 Gb/s'], ['IP local', '192.168.1.7']]) + graf(H.red) +
+      `<div class="st">Esta sesión</div>` + fila('Recibido', 12, '1 MB') + fila('Enviado', 60, '7 MB'),
+  };
+  const r = `<div class="dx ${recien ? 'ent' : ''}">
+  <div class="tbs">${T.map(t => `<div class="tb ${niv(h, t[0])} ${tab == t[0] ? 'on' : ''}" data-tab="${t[0]}">${anillo('tb' + t[0], t[2], t[3], 48, 4.5)}<span>${t[1]}</span></div>`).join('')}</div>
+  <div class="ct ${n}">${x ? `<div class="av ${x.n}" data-ir="diag"><b>▲ ${x.corto}</b><span>${x.chips.slice(0, 2).join(' · ')}</span><u>Qué hacer ›</u></div>` : ''}${C[tab]()}</div>
+  <div class="pie"><i class="${peor(h)}"></i>${h.length ? h.length + (h.length > 1 ? ' avisos' : ' aviso') + ' · ' + h[0].corto : 'Todo en orden'}<button data-ir="res">Panel completo</button></div></div>`;
+  recien = false;
+  return r;
 }
-const NOTAS = {
-  A: 'A · Columna. La más parecida a la actual, pero con estado general arriba, el dato crítico en el anillo (temperatura en vez de uso) y la causa escrita en el bloque afectado.',
-  B: 'B · Píldora. Mínima, para dejar pegada a un borde de la pantalla. El aviso aparece debajo solo cuando hace falta.',
-  C: 'C · Instrumentos. Un indicador grande que siempre muestra lo que más atención necesita; el resto, en casillas pequeñas.',
-};
+const graf = d => spark(d).replace('class="spark"', 'class="gr"');
+function animar() {
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('[data-an]').forEach(el => { const [p, v] = el.dataset.an.split('|'); el.style.setProperty(p, v); })));
+}
 
 /* ---- Panel ---- */
 function nav(h) {
@@ -265,13 +324,15 @@ function pagRes(h) {
 
 function pintar() {
   const h = diagnostico();
-  document.getElementById('widget').innerHTML = { A: widgetA, B: widgetB, C: widgetC }[prop](h);
-  document.getElementById('notaW').textContent = NOTAS[prop];
+  document.getElementById('widget').innerHTML = widget(h);
+  animar();
   document.getElementById('nav').innerHTML = nav(h);
   document.getElementById('cuerpo').innerHTML = pag == 'diag' ? pagDiag(h) : pagRes(h);
   for (const [id, v] of [['gProp', prop], ['gEsc', esc]]) document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v == v));
 }
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-abrir]')) { abierto = !abierto; recien = abierto; pintar(); return; }
+  const tb = e.target.closest('[data-tab]'); if (tb) { recien = !abierto; abierto = true; tab = tb.dataset.tab; pintar(); return; }
   const ir = e.target.closest('[data-ir]'); if (ir) { pag = ir.dataset.ir == 'diag' ? 'diag' : 'res'; pintar(); return; }
   const b = e.target.closest('.grupo button'); if (!b) return;
   if (b.parentElement.id == 'gProp') prop = b.dataset.v;
