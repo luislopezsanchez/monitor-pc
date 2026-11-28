@@ -58,6 +58,12 @@ Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en 
   `red_dia`; los días anteriores se estiman del historial por minuto).
 - El diseño se itera primero en la maqueta y luego se lleva al programa. El panel aún tiene el estilo antiguo.
 
+## Pruebas desde Claude
+- Lo que se lanza desde la sesión de Claude escribe AppData en una copia virtual (`%LOCALAPPDATA%\Packages\Claude_*\LocalCache`).
+  La instancia real (tarea de administrador) usa el AppData real: no comparar sus datos leyendo desde la sesión.
+- `errores.log` anota cada arranque (versión, administrador) y los pasos lentos del motor.
+- Discos y topología se leen en segundo plano (pueden tardar 7–37 s si un disco está dormido).
+
 ## Pendiente
 - En el PC del propietario el inicio va por la tarea programada «MonitorPC» (administrador, sin límite de tiempo), creada el 28/11/2026.
   La app la crea con XML (sin límite de tiempo); sin administrador, borrarla pide permiso (`--quitar-tarea`).

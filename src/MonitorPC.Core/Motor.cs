@@ -29,13 +29,26 @@ public sealed class Motor : IDisposable
     string _lento = "";
     int _trazas;
     Timer? _vigia;
+    void EnFondo(string nombre, Action a, Func<bool> ocupado, Action<bool> poner)
+    {
+        if (ocupado()) return;
+        poner(true);
+        Task.Run(() =>
+        {
+            var sw = Stopwatch.StartNew();
+            Seguro(a);
+            if (sw.ElapsedMilliseconds > 3000 && _trazas++ < 20) Traza?.Invoke($"paso lento (en segundo plano): {nombre} {sw.ElapsedMilliseconds} ms");
+            poner(false);
+        });
+    }
+
     void Medir(string nombre, Action a)
     {
         _paso.Restart();
         _lento = nombre;
         Seguro(a);
         _paso.Stop();
-        if (_paso.ElapsedMilliseconds > 800 && _trazas++ < 20) Traza?.Invoke($"paso lento: {nombre} {_paso.ElapsedMilliseconds} ms");
+        if (_paso.ElapsedMilliseconds > 1500 && _trazas++ < 20) Traza?.Invoke($"paso lento: {nombre} {_paso.ElapsedMilliseconds} ms");
     }
 
     public readonly Serie SCpu = new(), SRam = new(), SGpu = new(), SVram = new(), SBajada = new(), SSubida = new(),
@@ -58,8 +71,10 @@ public sealed class Motor : IDisposable
     readonly Dictionary<long, double> _pidEng = [];
     readonly Dictionary<int, string?> _nomPid = [];
     readonly Dictionary<int, double> _lect = [], _escr = [];
-    readonly Dictionary<int, double?> _tempIoctl = [];
-    readonly Dictionary<int, long?> _tamDisco = [];
+    // Se sustituyen enteros desde el hilo de segundo plano: el bucle de muestras nunca los ve a medio escribir.
+    Dictionary<int, double?> _tempIoctl = [];
+    Dictionary<int, long?> _tamDisco = [];
+    volatile bool _ocupTopo, _ocupDiscos;
     List<(int Numero, string Nombre, string Bus, bool Sistema, List<Volumen> Volumenes)> _topo = [];
     Volumen? _volSistema;
     int? _bateria; bool? _enchufado;
@@ -141,6 +156,8 @@ public sealed class Motor : IDisposable
         // GPU principal: la real con más memoria dedicada. Si solo hay integrada, esa.
         Seguro(() => _gpuAd = Dxgi.Enumerar().Where(a => !a.Software && !a.Nombre.Contains("Basic Render"))
             .OrderByDescending(a => a.VramDedicada).FirstOrDefault());
+        // La primera vez, antes de la primera muestra: así nunca sale un widget sin discos ni red.
+        Seguro(Topologia); Seguro(ElegirRed);
         if (UsarSensores) Seguro(() => _sens.Abrir(_admin, _gpuAd?.Nombre));
         if (_admin && UsarFps) Seguro(() => _fps.Abrir());
     }
@@ -148,9 +165,10 @@ public sealed class Motor : IDisposable
     void Tick(long n)
     {
         _pdh.Collect();
-        if (n % 30 == 0) { Medir("topología", Topologia); Medir("red", ElegirRed); }
-        if (n % 3 == 0) Medir("sensores", _sens.Rapido); // la fuente más cara del motor: cada 3 s
-        if (_admin && _sens.HayDiscos && n % 300 == 2) Medir("discos", _sens.LeerDiscos);
+        // Lo lento (discos que despiertan, lectura S.M.A.R.T.) va en segundo plano: el widget no se congela.
+        if (n % 30 == 0 && n > 0) { EnFondo("topología", Topologia, () => _ocupTopo, v => _ocupTopo = v); Medir("red", ElegirRed); }
+        if (n % 3 == 0 && !_ocupDiscos) Medir("sensores", _sens.Rapido); // la fuente más cara del motor: cada 3 s
+        if (_admin && _sens.HayDiscos && n % 300 == 2) EnFondo("discos", _sens.LeerDiscos, () => _ocupDiscos, v => _ocupDiscos = v);
         if (ConProcesos || ConProcesosWidget) { if (n % 2 == 0) Medir("procesos", Procesos); }
         else if (_prevCpu.Count > 0) { _prevCpu.Clear(); _topCpu = []; _topRam = []; }
 
@@ -299,14 +317,17 @@ public sealed class Motor : IDisposable
             catch { }
         }
         var topo = new List<(int, string, string, bool, List<Volumen>)>();
+        var temps = new Dictionary<int, double?>();
+        var tams = new Dictionary<int, long?>(_tamDisco);
         foreach (var (n, vols) in porDisco.OrderBy(k => k.Key))
         {
             var info = Nativo.InfoDisco(n);
             bool sis = vols.Any(v => v.Letra.Equals(letraSis, StringComparison.OrdinalIgnoreCase));
             topo.Add((n, info?.Nombre ?? $"Disco {n}", info?.Bus ?? "?", sis, vols));
-            _tempIoctl[n] = Nativo.TemperaturaDisco(n);
-            if (_admin && !_tamDisco.ContainsKey(n)) _tamDisco[n] = Nativo.TamanoDisco(n);
+            temps[n] = Nativo.TemperaturaDisco(n);
+            if (_admin && !tams.ContainsKey(n)) tams[n] = Nativo.TamanoDisco(n);
         }
+        _tempIoctl = temps; _tamDisco = tams;
         _topo = topo;
 
         if (Nativo.GetSystemPowerStatus(out var ps) && ps.BatteryFlag != 128 && ps.BatteryFlag != 255 && ps.BatteryLifePercent <= 100)

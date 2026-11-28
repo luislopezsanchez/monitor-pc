@@ -18,7 +18,7 @@ sealed class Contexto
     public readonly WF.NotifyIcon Bandeja;
     public PanelVentana? Panel;
     readonly bool _temporal;
-    int _errHist, _muestras;
+    int _errHist;
 
     public Contexto(Application app, string? carpetaConfig)
     {
@@ -35,7 +35,6 @@ sealed class Contexto
 
         Motor.Muestra += s =>
         {
-            if (++_muestras is 5 or 75) Programa.Anotar($"muestra {_muestras}: historial={(Historial != null)} activo={Config.Historial}");
             Vigilante.Evaluar(s);
             if (Config.Historial)
                 try { Historial?.Agregar(s); }
