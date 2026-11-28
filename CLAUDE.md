@@ -1,0 +1,39 @@
+# Monitor de recursos para Windows
+
+Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en español.
+
+## Premisas (propietario, 28/11/2026)
+- El PC del propietario es la base de desarrollo, pero **debe funcionar en cualquier PC** con otro hardware.
+  - Nada fijo en el código: ni número de núcleos, ni marca de GPU, ni letras de disco, ni nombres de adaptador.
+  - Cada métrica se detecta al arrancar. Si no existe (sin GPU dedicada, sin sensor, portátil, etc.) el widget la
+    oculta y el panel explica el motivo. Nunca se muestra un dato desconocido como 0.
+  - Cada fuente de datos va aislada: si una falla, el resto sigue.
+- Funciona sin administrador. Los sensores que lo exigen son un modo opcional; no instalar controladores sin permiso.
+- Windows 10 y 11, x64.
+- El consumo del propio monitor se mide en cada fase (objetivo: < 1 % CPU).
+- El propietario delegó las decisiones técnicas (28/11/2026): decidir y explicar, no preguntar cada detalle.
+
+## Estructura
+- `src/MonitorPC.Core`: motor (una muestra por segundo), fuentes de datos, alertas, configuración, historial SQLite.
+- `src/MonitorPC`: aplicación WPF. `Widget.cs` (ventana flotante), `Panel.cs` (vistas), `Controles.cs` (anillo,
+  barra, gráficos dibujados a mano), `Programa.cs` (arranque, bandeja, modo `--captura`).
+- `src/Diagnostico`: consola que lista qué métricas se pueden leer en un equipo. Informes en `docs/`.
+- `tests/MonitorPC.Pruebas`: pruebas automáticas (xunit). `tests/Coste`: mide CPU/RAM del motor por fuente.
+
+## Órdenes
+- Compilar: `dotnet build src\MonitorPC -c Release`
+- Probar: `dotnet test tests\MonitorPC.Pruebas -c Release`
+- Verificar en pantalla: `MonitorPC.exe --captura <carpeta>` fotografía el widget y cada sección y sale.
+- Publicar (un solo .exe, sin instalar .NET): `dotnet publish src\MonitorPC -c Release -r win-x64 --self-contained true
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publicado`
+  (sin compresión: comprimido ocupa 70 MB en vez de 155, pero gasta 80 MB más de memoria)
+
+## Niveles de sensores
+1. Normal: todo salvo temperatura/vatios de CPU, ventiladores de placa y temperatura de NVMe/SSD.
+2. Administrador: añade temperatura y vida útil de los discos.
+3. Administrador + controlador (PawnIO, sin instalar ni probar): temperatura y vatios de CPU, ventiladores.
+
+## Pendiente
+- FPS (PresentMon), anclado al escritorio, instalador MSI y firma del ejecutable.
+- Sin probar: nivel 3, portátiles, GPU AMD/Intel como principal, Windows 10.
+- La fuente más cara es LibreHardwareMonitor (~2 % de un núcleo): se consulta cada 3 s.
