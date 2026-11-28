@@ -118,11 +118,39 @@ svg.spark{display:block;width:100%;height:20px;margin-top:3px}
 
 /* ---------- Widget: barra compacta + vista ampliada ---------- */
 @keyframes baja{from{opacity:0;transform:translateY(-8px)}}
-.wx{width:520px;max-width:100%;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
-.bx{display:flex;align-items:center;gap:2px;height:54px;padding:0 8px 0 6px;background:rgba(17,21,27,.95);border:1px solid var(--line);border-radius:27px}
-.wx.ab .bx{border-radius:20px 20px 0 0;border-bottom-color:transparent}
-.orbe{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,#0f1318);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);cursor:pointer;flex:none;margin-right:4px}
-.orbe.crit{animation:halo 1.4s infinite}
+@keyframes resp{0%,100%{opacity:.75;border-color:#7f8c9d}50%{opacity:1;border-color:var(--ac);box-shadow:0 0 12px color-mix(in srgb,var(--ac) 35%,transparent)}}
+@keyframes brilla{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.wx{position:relative;width:468px;max-width:100%;padding:8px 26px 0;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
+.bx{display:flex;align-items:center;gap:2px;height:40px;padding:0 6px 0 30px;background:rgba(17,21,27,.95);border:1px solid var(--line);border-radius:19px}
+.bx.cd{padding-right:30px}
+.wx.ab .bx{border-radius:16px 16px 0 0;border-bottom-color:transparent}
+.o{position:absolute;top:4px;width:48px;height:48px;border-radius:50%;background:#171b22;border:1.3px solid var(--bo,var(--line));display:grid;place-items:center;cursor:pointer;z-index:2;padding:0}
+.o.izq{left:0}.o.der{right:0}
+.o.crit{--bo:var(--crit);animation:halo 1.4s infinite}.o.warn{--bo:var(--warn)}
+.o svg.aro text{font:600 14px "Segoe UI Variable Display","Segoe UI";fill:var(--txt)}
+.o svg.aro .u{font-size:7.5px;fill:var(--mut);font-weight:600}
+.o.tv.ok{--bo:color-mix(in srgb,var(--ac) 75%,transparent)}
+.o.tv.crit svg{animation:pulso 1.2s infinite}
+.o.tv.sin{background:transparent;border:1.5px dashed #5a6676;animation:resp 4.5s ease-in-out infinite}
+.o.tv.sin:hover{animation:none;border-color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,transparent)}
+.o.tv .mas1{position:absolute;right:-3px;bottom:-3px;width:19px;height:19px;border-radius:50%;background:var(--ac);color:#06100f;font:700 15px/18px "Segoe UI";text-align:center;border:2px solid #0b0e12}
+.o.tv:hover svg{transform:scale(1.06)}
+.o.tv svg{transition:transform .2s}
+.fr{margin:6px 0 0;display:flex;gap:8px;align-items:center;font-size:11px;border-radius:8px;padding:4px 10px;cursor:pointer;background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+.fr b{color:var(--c)}.fr u{margin-left:auto;text-decoration:none;color:var(--c);font-weight:600;white-space:nowrap}
+.oculto{margin:8px 26px 0;font-size:11px;color:var(--mut)}.oculto a{color:var(--ac);cursor:pointer;text-decoration:underline}
+.tvc{text-align:center;padding:6px 6px 2px}
+.tvc h3{margin:8px 0 4px;font:600 15px "Segoe UI Variable Display","Segoe UI"}
+.tvc p{margin:0 0 8px;color:var(--mut);font-size:12px}
+.tvc ul{list-style:none;padding:0;margin:0 0 12px;text-align:left;display:inline-block;font-size:12px}
+.tvc li{margin:3px 0}.tvc li::before{content:"✓ ";color:var(--ac);font-weight:700}
+.cta{display:block;margin:0 auto;background:var(--ac);color:#06100f;border:0;border-radius:9px;padding:8px 22px;font:600 13px "Segoe UI Variable Display","Segoe UI";cursor:pointer}
+.cta:hover{filter:brightness(1.1)}
+.cta2{background:#1a2029;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 14px;font:inherit;cursor:pointer}
+.cta2:hover{border-color:var(--ac)}
+.oc{display:block;margin-top:9px;font-size:11px;color:var(--mut);cursor:pointer;text-decoration:underline}
+.tvb{display:flex;gap:8px;margin-top:12px}
+.prog{height:5px;background:#2a323d;border-radius:3px;overflow:hidden;margin:6px 0 2px}.prog i{display:block;height:100%;width:62%;background:var(--c);border-radius:3px}
 .sg{flex:1;min-width:0;padding:5px 10px 6px;border-radius:10px;cursor:pointer;position:relative}
 .sg+.sg::before{content:"";position:absolute;left:-1px;top:10px;bottom:10px;width:1px;background:var(--line)}
 .sg:hover,.sg.on{background:#1c232d}
@@ -164,6 +192,7 @@ svg.gr{display:block;width:100%;height:50px;margin:10px 0 4px}
   <div class="grupo" id="gProp"><b>Widget</b><span style="color:var(--mut)">pulsa ⌄ o un valor para ampliar</span></div>
   <div class="grupo" id="gEsc"><b>Escenario</b>
     <button data-v="calor">CPU caliente (hoy)</button><button data-v="normal">Todo en orden</button><button data-v="disco">Disco casi lleno</button></div>
+  <div class="grupo" id="gTv"><b>Torvix</b><button data-tv="con">Instalado</button><button data-tv="sin">No instalado</button><button data-tv="parado">Parado</button><button data-tv="act">Actualizando</button><button data-tv="oculto">Hueco oculto</button></div>
   <div class="grupo" id="gAc"><b>Acento</b></div>
 </div>
 
@@ -171,7 +200,7 @@ svg.gr{display:block;width:100%;height:50px;margin:10px 0 4px}
   <div class="col">
     <div class="titulo">Widget de escritorio</div>
     <div id="widget"></div>
-    <div class="nota" style="max-width:520px">Barra compacta por defecto. El círculo de la izquierda es el estado general: cambia de color y late si algo requiere atención. Cada valor abre su detalle; «Panel completo» abre la ventana grande.</div>
+    <div class="nota" style="max-width:468px">Izquierda: temperatura de la CPU. Derecha: escudo de Torvix. Con Torvix instalado muestra su estado; sin él es un hueco discontinuo con «+» que respira despacio y, al pulsarlo, abre la tarjeta con «Descargar Torvix». Usa los botones «Torvix» de arriba para ver cada estado.</div>
   </div>
   <div class="col" style="flex:1;min-width:320px">
     <div class="titulo">Panel</div>
@@ -206,7 +235,7 @@ function tic() {
 }
 
 /* ---- Diagnóstico: reglas que cruzan datos ---- */
-function diagnostico() {
+function diagnostico0() {
   const h = [];
   if (s.temp >= 85 && s.w < 90) h.push({ n: 'crit', mod: 'cpu', t: 'Refrigeración de la CPU insuficiente', corto: 'Refrigeración insuficiente',
     que: `El procesador está a ${s.temp.toFixed(0)} °C consumiendo solo ${s.w.toFixed(0)} W. Con ese consumo, un equipo sano ronda los 45–60 °C. Cerca de 100 °C el procesador se frena solo y el equipo va más lento.`,
@@ -257,42 +286,88 @@ const fila = (n, p, v) => `<div class="lr"><span>${n}</span><div class="lb"><i s
 const hechos = l => `<div class="hechos">${l.map(x => `<div><small>${x[0]}</small><b class="num">${x[1]}</b></div>`).join('')}</div>`;
 const gb = p => (p * .318).toFixed(1).replace('.', ',');
 
+/* ---- Torvix: estado y diagnóstico ---- */
+let tv = 'con'; // con | sin | parado | act | oculto
+function diagnostico() {
+  const h = diagnostico0();
+  if (tv === 'parado') h.push({ n: 'crit', mod: 'tv', t: 'La protección de Torvix está parada', corto: 'Torvix parado',
+    que: 'El servicio de Torvix no está en marcha, así que los archivos, la web y los USB no se están vigilando.',
+    chips: ['Servicio detenido', 'Última comprobación: hace 12 min'], hacer: ['Pulsa «Reactivar» en la pestaña de Torvix.', 'Si vuelve a pararse, abre Torvix y revisa el registro.'] });
+  return h;
+}
+const SHIELD = (cl, fill) => `<svg width="24" height="26" viewBox="0 0 24 26" class="${cl}"><path d="M12 1.5 21.5 5v7.2c0 5.3-3.9 9.3-9.5 12.3C6.4 21.5 2.5 17.5 2.5 12.2V5z" fill="${fill}" stroke="var(--c)" stroke-width="1.7" stroke-linejoin="round"/>%MARCA%</svg>`;
+const MARCA = { ok: '<path d="m7.6 12.8 3.2 3.2 5.8-6.4" fill="none" stroke="var(--c)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  crit: '<path d="M12 8v6" stroke="var(--c)" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="var(--c)"/>',
+  warn: '<path d="M12 7.5v5.2l3.2 2" fill="none" stroke="var(--c)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>', sin: '' };
+
+/* ---- Widget: barra compacta + vista ampliada ---- */
+function orbeTv(h) {
+  if (tv === 'oculto') return '';
+  const k = tv === 'con' ? 'ok' : tv === 'parado' ? 'crit' : tv === 'act' ? 'warn' : 'sin';
+  const tit = { ok: 'Torvix: protección activa', crit: 'Torvix: protección parada. Clic para ver qué hacer', warn: 'Torvix: actualizando firmas', sin: 'Torvix no está instalado. Clic para completar tu equipo' }[k];
+  const fill = k === 'sin' ? 'none' : 'color-mix(in srgb,var(--c) 18%,transparent)';
+  const cl = k === 'sin' ? 'ok' : k;
+  return `<button class="o der tv ${k}" data-tab="tv" title="${tit}">${SHIELD('', fill).replace('%MARCA%', MARCA[k]).replace('<svg ', k === 'sin' ? '<svg style="--c:#8a97a8" ' : '<svg ')}${k === 'sin' ? '<span class="mas1">+</span>' : ''}</button>`;
+}
 function widget(h) {
-  const g = peor(h);
+  const g = peor(h), nt = s.temp >= 85 ? 'crit' : s.temp >= 75 ? 'warn' : 'ok';
+  const r = 19.5, c = 2 * Math.PI * r;
+  const izq = `<button class="o izq ${g}" data-ir="diag" title="${g == 'ok' ? 'Todo en orden' : h.length + ' aviso(s): ver diagnóstico'}"><svg class="aro ${nt}" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="${r}" fill="none" stroke="#2a323d" stroke-width="3.2"/>
+    <circle class="p" cx="24" cy="24" r="${r}" fill="none" stroke="var(--c)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" ${an('orbT', 'stroke-dashoffset', (c * (1 - Math.min(1, s.temp / 100))).toFixed(1))} transform="rotate(-90 24 24)"/>
+    <text x="50%" y="46%" text-anchor="middle" dominant-baseline="middle">${s.temp.toFixed(0)}°</text><text class="u" x="50%" y="68%" text-anchor="middle">CPU</text></svg></button>`;
   const sg = (m, t, v, extra, p) => `<div class="sg ${niv(h, m)} ${abierto && tab == m ? 'on' : ''}" data-tab="${m}"><div class="t">${t}</div><div class="v num">${v}${extra ? `<small>${extra}</small>` : ''}</div><div class="ln"><i ${an('ln' + m, 'width', p.toFixed(0) + '%')}></i></div></div>`;
-  return `<div class="wx ${abierto ? 'ab' : ''}"><div class="bx">
-  <div class="orbe ${g}" data-ir="diag" title="${g == 'ok' ? 'Todo en orden' : h.length + ' aviso(s): ver diagnóstico'}">${LOGO}</div>
-  ${sg('cpu', 'CPU', s.cpu.toFixed(0) + '%', s.temp.toFixed(0) + '°', s.cpu)}
+  const fr = !abierto && h.length ? `<div class="fr ${h[0].n}" data-ir="diag"><b>▲ ${h[0].corto}</b><span>${h[0].chips.slice(0, 2).join(' · ')}</span><u>Qué hacer ›</u></div>` : '';
+  return `<div class="wx ${abierto ? 'ab' : ''}">${izq}${orbeTv(h)}<div class="bx ${tv === 'oculto' ? '' : 'cd'}">
+  ${sg('cpu', 'CPU', s.cpu.toFixed(0) + '%', '', s.cpu)}
   ${sg('ram', 'RAM', s.ram.toFixed(0) + '%', '', s.ram)}
   ${sg('gpu', 'GPU', s.gpu.toFixed(0) + '%', s.gput.toFixed(0) + '°', s.gpu)}
   ${sg('disco', 'DISCO', s.disco + '%', '', s.disco)}
   ${sg('red', 'RED', '↓ ' + vel(s.baja), '', Math.min(100, s.baja / 8))}
   <button class="mas" data-abrir title="${abierto ? 'Reducir' : 'Ampliar'}"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  </div>${abierto ? detalle(h) : ''}</div>`;
+  </div>${fr}${abierto ? detalle(h) : ''}</div>${tv === 'oculto' ? '<div class="oculto">El hueco de Torvix está oculto. <a data-tv="sin">Restaurar</a></div>' : ''}`;
+}
+
+function contenidoTv(h) {
+  const bg = 'color-mix(in srgb,var(--c) 18%,transparent)';
+  if (tv === 'sin' || tv === 'oculto') return `<div class="tvc">${SHIELD('', 'none').replace('%MARCA%', '').replace('<svg ', '<svg style="--c:#8a97a8;width:44px;height:48px" ')}
+    <h3>Completa tu equipo con Torvix</h3><p>Un antivirus independiente que se suma a la protección de Windows.</p>
+    <ul><li>Vigila archivos, web y memorias USB en tiempo real</li><li>Se actualiza solo y casi no se nota</li><li>Explica en lenguaje llano lo que encuentra</li></ul>
+    <button class="cta">Descargar Torvix</button><a class="oc" data-tv="oculto">Ocultar este hueco</a></div>`;
+  const ok = tv === 'con', sc = ok ? 'ok' : tv === 'act' ? 'warn' : 'crit';
+  const estado = ok ? 'Activa' : tv === 'act' ? 'Actualizando' : 'Parada';
+  return `<div class="${sc}">${tv === 'parado' ? `<div class="av crit" data-ir="diag"><b>▲ Torvix parado</b><span>sin vigilancia de archivos, web ni USB</span><u>Reactivar ›</u></div>` : ''}
+  ${hechos([['Protección', estado], ['Versión', '0.1.88'], ['Firmas', tv === 'act' ? 'actualizando…' : 'hoy 10:24'], ['Último análisis', 'ayer 22:10']])}
+  ${tv === 'act' ? '<div class="st">Descargando firmas · 62 %</div><div class="prog"><i></i></div>' : ''}
+  <div class="st">Escudos</div>${fila('Archivos', ok || tv === 'act' ? 100 : 0, ok || tv === 'act' ? 'activo' : 'parado')}${fila('Web', ok || tv === 'act' ? 100 : 0, ok || tv === 'act' ? 'activo' : 'parado')}${fila('USB', ok || tv === 'act' ? 100 : 0, ok || tv === 'act' ? 'activo' : 'parado')}
+  <div class="st">Hoy</div>${fila('Amenazas bloqueadas', 0, '0')}${fila('Archivos analizados', 62, '1 284')}
+  <div class="tvb"><button class="cta2">Análisis rápido</button><button class="cta2">Abrir Torvix</button></div>
+  <div class="nota" style="margin-top:8px;font-size:10.5px">Datos de ejemplo: Torvix todavía no los ofrece al widget.</div></div>`;
 }
 
 function detalle(h) {
   const T = [['cpu', 'CPU', s.cpu, s.cpu.toFixed(0) + '%'], ['ram', 'RAM', s.ram, s.ram.toFixed(0) + '%'], ['gpu', 'GPU', s.gpu, s.gpu.toFixed(0) + '%'], ['disco', 'DISCO', s.disco, s.disco + '%'], ['red', 'RED', Math.min(100, s.baja / 8), '⇅']];
-  const x = h.find(a => a.mod == tab), n = niv(h, tab);
+  const x = tab === 'tv' ? h.find(a => a.mod == 'tv') : h.find(a => a.mod == tab), n = tab === 'tv' ? (tv === 'parado' ? 'crit' : tv === 'act' ? 'warn' : 'ok') : niv(h, tab);
   const C = {
     cpu: () => hechos([['Temperatura', s.temp.toFixed(0) + ' °C'], ['Consumo', s.w.toFixed(0) + ' W'], ['Frecuencia', '4,6 GHz'], ['Ventilador', s.fan.toFixed(0) + ' rpm']]) + graf(H.cpu) +
-      `<div class="st">Procesos con más CPU</div>` + fila('vmware-vmx', s.cpu * 1.6, (s.cpu * .4).toFixed(0) + ' %') + fila('rustc', s.cpu * 1.1, (s.cpu * .27).toFixed(0) + ' %') + fila('msedge', s.cpu * .5, (s.cpu * .12).toFixed(0) + ' %') + fila('claude', s.cpu * .3, (s.cpu * .08).toFixed(0) + ' %'),
+      `<div class="st">Programas con más CPU</div>` + fila('vmware-vmx', s.cpu * 1.6, (s.cpu * .4).toFixed(0) + ' %') + fila('rustc', s.cpu * 1.1, (s.cpu * .27).toFixed(0) + ' %') + fila('msedge', s.cpu * .5, (s.cpu * .12).toFixed(0) + ' %') + fila('claude', s.cpu * .3, (s.cpu * .08).toFixed(0) + ' %'),
     ram: () => hechos([['En uso', gb(s.ram) + ' GB'], ['Disponible', gb(100 - s.ram) + ' GB'], ['En caché', '10,2 GB'], ['Comprometida', '32,6 GB']]) + graf(H.ram) +
-      `<div class="st">Procesos con más memoria</div>` + fila('vmware-vmx', 80, '3,3 GB') + fila('rustc', 34, '1,4 GB') + fila('Memory Compression', 31, '1,3 GB') + fila('claude', 17, '694 MB'),
+      `<div class="st">Programas con más memoria</div>` + fila('vmware-vmx', 80, '3,3 GB') + fila('rustc', 34, '1,4 GB') + fila('Memory Compression', 31, '1,3 GB') + fila('claude', 17, '694 MB'),
     gpu: () => hechos([['Temperatura', s.gput.toFixed(0) + ' °C'], ['VRAM', '1,3 / 15,7 GB'], ['Consumo', '13 W'], ['FPS', '—']]) + graf(H.gpu) +
-      `<div class="st">Uso por motor</div>` + fila('3D', s.gpu, s.gpu.toFixed(0) + ' %') + fila('Copia', 1, '1 %'),
+      `<div class="st">Programas que más usan la gráfica</div>` + fila('dwm', s.gpu, s.gpu.toFixed(0) + ' %') + fila('msedgewebview2', 2, '2 %'),
     disco: () => hechos([['Libre en C:', String(s.libre).replace('.', ',') + ' GB'], ['Temperatura', s.dtemp + ' °C'], ['Lectura', '1,2 MB/s'], ['Escritura', '340 KB/s']]) + graf(H.disco) +
-      `<div class="st">Unidades</div>` + fila('C: Sistema', s.disco, s.disco + ' %') + fila('D: STEAM', 89, '89 %') + fila('E: ZORIN', 1, '0 %') + fila('F: DATOS', 76, '76 %'),
+      `<div class="st">Discos</div>` + fila('C: Sistema', s.disco, s.disco + ' %') + fila('D: STEAM', 89, '89 %') + fila('E: ZORIN', 1, '0 %') + fila('F: DATOS', 76, '76 %'),
     red: () => hechos([['Descarga', vel(s.baja)], ['Subida', vel(s.sube)], ['Enlace', '1 Gb/s'], ['IP local', '192.168.0.10']]) + graf(H.red) +
       `<div class="st">Esta sesión</div>` + fila('Recibido', 12, '1 MB') + fila('Enviado', 60, '7 MB'),
+    tv: () => contenidoTv(h),
   };
   const r = `<div class="dx ${recien ? 'ent' : ''}">
   <div class="tbs">${T.map(t => `<div class="tb ${niv(h, t[0])} ${tab == t[0] ? 'on' : ''}" data-tab="${t[0]}">${anillo('tb' + t[0], t[2], t[3], 48, 4.5)}<span>${t[1]}</span></div>`).join('')}</div>
-  <div class="ct ${n}">${x ? `<div class="av ${x.n}" data-ir="diag"><b>▲ ${x.corto}</b><span>${x.chips.slice(0, 2).join(' · ')}</span><u>Qué hacer ›</u></div>` : ''}${C[tab]()}</div>
-  <div class="pie"><i class="${peor(h)}"></i>${h.length ? h.length + (h.length > 1 ? ' avisos' : ' aviso') + ' · ' + h[0].corto : 'Todo en orden'}<button data-ir="res">Panel completo</button></div></div>`;
+  <div class="ct ${n}">${x && tab !== 'tv' ? `<div class="av ${x.n}" data-ir="diag"><b>▲ ${x.corto}</b><span>${x.chips.slice(0, 2).join(' · ')}</span><u>Qué hacer ›</u></div>` : ''}${C[tab]()}</div>
+  <div class="pie"><i class="${peor(h)}"></i>${h.length ? h.length + (h.length > 1 ? ' avisos' : ' aviso') + ' · ' + h[0].corto : 'Todo en orden'}<button data-ir="res">Historial y ajustes</button></div></div>`;
   recien = false;
   return r;
 }
+
 const graf = d => spark(d).replace('class="spark"', 'class="gr"');
 function animar() {
   requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('[data-an]').forEach(el => { const [p, v] = el.dataset.an.split('|'); el.style.setProperty(p, v); })));
@@ -328,9 +403,10 @@ function pintar() {
   animar();
   document.getElementById('nav').innerHTML = nav(h);
   document.getElementById('cuerpo').innerHTML = pag == 'diag' ? pagDiag(h) : pagRes(h);
-  for (const [id, v] of [['gProp', prop], ['gEsc', esc]]) document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v == v));
+  for (const [id, v] of [['gProp', prop], ['gEsc', esc], ['gTv', tv]]) document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v == v));
 }
 document.addEventListener('click', e => {
+  const tvb = e.target.closest('[data-tv]'); if (tvb && tvb.dataset.tv) { tv = tvb.dataset.tv; if (tab === 'tv' && tv === 'oculto') tab = 'cpu'; else if (tv !== 'oculto') { abierto = true; recien = !abierto; tab = tvb.tagName === 'BUTTON' ? 'tv' : tab; } pintar(); return; }
   if (e.target.closest('[data-abrir]')) { abierto = !abierto; recien = abierto; pintar(); return; }
   const tb = e.target.closest('[data-tab]'); if (tb) { recien = !abierto; abierto = true; tab = tb.dataset.tab; pintar(); return; }
   const ir = e.target.closest('[data-ir]'); if (ir) { pag = ir.dataset.ir == 'diag' ? 'diag' : 'res'; pintar(); return; }
