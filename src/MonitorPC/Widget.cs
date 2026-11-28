@@ -36,23 +36,33 @@ sealed class Linea : FrameworkElement
     }
 }
 
-/// <summary>Círculo de estado general: toma el color del peor aviso y late si es crítico.</summary>
+/// <summary>
+/// Círculo que sobresale de la barra: muestra la temperatura de la CPU con su anillo.
+/// El borde toma el color del estado general y late si hay algo crítico.
+/// </summary>
 sealed class Orbe : FrameworkElement
 {
-    Nivel _n;
+    static readonly Brush Fondo = Fijo(Color.FromRgb(0x17, 0x1B, 0x22));
+    static Brush Fijo(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+    Nivel _general, _temp;
+    double? _valor;
     bool _pulso;
 
-    public Orbe() { Width = Height = 28; Cursor = Cursors.Hand; }
+    public Orbe() { Width = Height = 48; Cursor = Cursors.Hand; }
 
-    public void Fijar(Nivel n)
+    public void Fijar(Nivel general, Nivel temp, double? valor)
     {
-        if (n != _n) { _n = n; InvalidateVisual(); }
-        bool pulso = n == Nivel.Critico && IsVisible;
+        if (general != _general || temp != _temp || Math.Round(valor ?? -1) != Math.Round(_valor ?? -1))
+        {
+            _general = general; _temp = temp; _valor = valor;
+            InvalidateVisual();
+        }
+        bool pulso = general == Nivel.Critico && IsVisible;
         if (pulso == _pulso) return;
         _pulso = pulso;
         if (pulso)
         {
-            var p = new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+            var p = new DoubleAnimation(1, 0.6, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
             Timeline.SetDesiredFrameRate(p, 15);
             BeginAnimation(OpacityProperty, p);
         }
@@ -61,23 +71,40 @@ sealed class Orbe : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        double R = ActualWidth / 2, r = R * 0.4, gr = R * 0.15;
+        double R = ActualWidth / 2, r = R - 5.5, gr = 3.2;
         var c = new Point(R, R);
-        var color = Tema.De(_n);
-        dc.DrawEllipse(Tema.Alfa(color, 38), new Pen(Tema.Alfa(color, 95), 1), c, R - 0.5, R - 0.5);
+        var borde = _general == Nivel.Normal ? Tema.Borde : Tema.Alfa(Tema.De(_general), 200);
+        dc.DrawEllipse(Fondo, new Pen(borde, 1.3), c, R - 0.7, R - 0.7);
         dc.DrawEllipse(null, new Pen(Tema.Pista, gr), c, r, r);
-        const double ang = 250 * Math.PI / 180;
-        var g = new StreamGeometry();
-        using (var ctx = g.Open())
+        var color = Tema.De(_temp);
+        if (_valor is double v)
         {
-            ctx.BeginFigure(new Point(c.X, c.Y - r), false, false);
-            ctx.ArcTo(new Point(c.X + r * Math.Sin(ang), c.Y - r * Math.Cos(ang)), new Size(r, r), 0, true, SweepDirection.Clockwise, true, false);
+            double f = Math.Clamp(v / 100, 0, 1);
+            var pen = new Pen(color, gr) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            if (f > 0.999) dc.DrawEllipse(null, pen, c, r, r);
+            else if (f > 0.01)
+            {
+                double ang = f * 2 * Math.PI;
+                var g = new StreamGeometry();
+                using (var ctx = g.Open())
+                {
+                    ctx.BeginFigure(new Point(c.X, c.Y - r), false, false);
+                    ctx.ArcTo(new Point(c.X + r * Math.Sin(ang), c.Y - r * Math.Cos(ang)), new Size(r, r), 0, f > 0.5, SweepDirection.Clockwise, true, false);
+                }
+                g.Freeze();
+                dc.DrawGeometry(null, pen, g);
+            }
         }
-        g.Freeze();
-        dc.DrawGeometry(null, new Pen(color, gr) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, g);
+        double ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var num = new FormattedText(_valor is double t ? $"{t:0}°" : "–", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(Tema.Fuente, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 14, _valor == null ? Tema.Suave : _temp == Nivel.Normal ? Tema.Texto : color, ppd);
+        var eti = new FormattedText("CPU", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(Tema.Fuente, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 7.5, Tema.Suave, ppd);
+        double alto = num.Height + eti.Height - 3;
+        dc.DrawText(num, new Point(c.X - num.Width / 2 + (_valor == null ? 0 : 1.5), c.Y - alto / 2));
+        dc.DrawText(eti, new Point(c.X - eti.Width / 2, c.Y - alto / 2 + num.Height - 3));
     }
 }
-
 /// <summary>Un valor de la barra compacta: título, cifra, dato secundario y línea animada.</summary>
 sealed class Segmento : Border
 {
@@ -87,7 +114,7 @@ sealed class Segmento : Border
 
     public Segmento(string titulo, double ancho)
     {
-        Width = ancho; Padding = new Thickness(7, 1, 7, 2); CornerRadius = new CornerRadius(7); Cursor = Cursors.Hand;
+        MinWidth = ancho; Padding = new Thickness(6, 1, 6, 2); CornerRadius = new CornerRadius(7); Cursor = Cursors.Hand;
         Background = Brushes.Transparent; VerticalAlignment = VerticalAlignment.Center;
         _titulo = new TextBlock { Text = titulo, FontSize = 8.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave };
         _valor = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto };
@@ -140,12 +167,13 @@ sealed class Pestana : Border
 sealed class Widget : Window
 {
     static readonly (string Clave, string Nombre, double Ancho)[] Mods =
-        [("cpu", "CPU", 66), ("ram", "RAM", 46), ("gpu", "GPU", 66), ("disco", "DISCO", 48), ("red", "RED", 80), ("bat", "BATERÍA", 56)];
+        [("cpu", "CPU", 42), ("ram", "RAM", 42), ("gpu", "GPU", 60), ("disco", "DISCO", 42), ("red", "RED", 70), ("bat", "BATERÍA", 50)];
 
     readonly Contexto _c;
     readonly Border _marco;
     readonly StackPanel _detalle = new() { Margin = new Thickness(4, 0, 4, 4), Visibility = Visibility.Collapsed };
-    readonly Orbe _orbe = new() { Margin = new Thickness(0, 0, 3, 0) };
+    readonly Orbe _orbe = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+    readonly Dictionary<string, (UIElement Sep, UIElement Caja)> _cajas = [];
     readonly Dictionary<string, Segmento> _seg = [];
     readonly Dictionary<string, Pestana> _tab = [];
     readonly UniformGrid _tabs = new() { Rows = 1 };
@@ -168,16 +196,20 @@ sealed class Widget : Window
         FontFamily = Tema.Fuente; UseLayoutRounding = true; ShowActivated = false;
 
         // Barra compacta
-        var barra = new StackPanel { Orientation = Orientation.Horizontal, Height = 30, Margin = new Thickness(4, 4, 5, 4) };
+        var barra = new StackPanel { Orientation = Orientation.Horizontal, Height = 30, Margin = new Thickness(26, 4, 5, 4) };
         _orbe.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => _c.AbrirPanel("Diagnóstico")); };
-        _orbe.ToolTip = "Estado general: ver diagnóstico";
-        barra.Children.Add(_orbe);
+
         foreach (var (clave, nombre, ancho) in Mods)
         {
             var s = new Segmento(nombre, ancho);
             s.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => { if (clave == "bat") _c.AbrirPanel("Resumen"); else Pestana(clave); }); };
             _seg[clave] = s;
-            barra.Children.Add(s);
+            // Separador vertical fino entre valores, como divisor.
+            var sep = new Border { Width = 1, Height = 18, Background = Tema.Alfa(Tema.Texto, 40), Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
+            var caja = new StackPanel { Orientation = Orientation.Horizontal };
+            caja.Children.Add(sep); caja.Children.Add(s);
+            _cajas[clave] = (sep, caja);
+            barra.Children.Add(caja);
         }
         var flecha = new System.Windows.Shapes.Path
         {
@@ -259,7 +291,11 @@ sealed class Widget : Window
         todo.Children.Add(barra); todo.Children.Add(_detalle);
         _marco = new Border { BorderThickness = new Thickness(1), BorderBrush = Tema.Borde, Child = todo };
         _marco.MouseLeftButtonDown += (_, _) => ArrastrarOClic(null);
-        Content = _marco;
+        // El círculo va por encima de la barra y sobresale de su alto.
+        _marco.Margin = new Thickness(24, 4, 0, 0);
+        var capa = new Grid();
+        capa.Children.Add(_marco); capa.Children.Add(_orbe);
+        Content = capa;
         ContextMenu = new ContextMenu();
         ContextMenuOpening += (_, _) => LlenarMenu();
         AplicarConfig();
@@ -365,7 +401,15 @@ sealed class Widget : Window
     {
         var cfg = _c.Config;
         bool Ver(string k) => _hay[k] && !cfg.Ocultos.Contains(k);
-        foreach (var (clave, seg) in _seg) seg.Visibility = Ver(clave) ? Visibility.Visible : Visibility.Collapsed;
+        bool primero = true;
+        foreach (var (clave, _, _) in Mods)
+        {
+            var (sep, caja) = _cajas[clave];
+            bool ver = Ver(clave);
+            caja.Visibility = ver ? Visibility.Visible : Visibility.Collapsed;
+            sep.Visibility = ver && !primero ? Visibility.Visible : Visibility.Collapsed;
+            if (ver) primero = false;
+        }
         foreach (var (clave, p) in _tab) p.Visibility = Ver(clave) ? Visibility.Visible : Visibility.Collapsed;
         if (!_tab.TryGetValue(cfg.Pestana, out var act) || act.Visibility != Visibility.Visible)
             cfg.Pestana = _tab.FirstOrDefault(t => t.Value.Visibility == Visibility.Visible).Key ?? "cpu";
@@ -387,11 +431,13 @@ sealed class Widget : Window
 
         _hallazgos = _c.Diagnosticar(s);
         Nivel N(string m) => Reglas.Peor(_hallazgos, m);
-        _orbe.Fijar(Reglas.Peor(_hallazgos));
+        _orbe.Fijar(Reglas.Peor(_hallazgos), Util.NivelDe(s.CpuTemp, cfg.TempAdv, cfg.TempCrit), s.CpuTemp);
+        _orbe.ToolTip = (s.CpuTemp == null ? "Temperatura de la CPU: " + s.MotivoSensorCpu.ToLowerInvariant() : "Temperatura de la CPU")
+            + (_hallazgos.Count > 0 ? $"\n{_hallazgos.Count} {(_hallazgos.Count == 1 ? "aviso" : "avisos")}: {_hallazgos[0].Corto}" : "\nTodo en orden") + "\nClic: ver diagnóstico";
         string tab = cfg.Pestana;
         foreach (var (clave, seg) in _seg) seg.Activo(cfg.Ampliado && clave == tab);
 
-        _seg["cpu"].Poner(s.CpuUso is double cu ? $"{cu:0}%" : "–", s.CpuTemp is double ct ? $"{ct:0}°" : "", s.CpuUso, N("cpu"));
+        _seg["cpu"].Poner(s.CpuUso is double cu ? $"{cu:0}%" : "–", "", s.CpuUso, N("cpu"));
         _seg["ram"].Poner($"{s.RamPorc:0}%", "", s.RamPorc, N("ram"));
         if (s.Gpu is { } g) _seg["gpu"].Poner(g.Uso is double gu ? $"{gu:0}%" : "–", g.Temp is double gt ? $"{gt:0}°" : "", g.Uso, N("gpu"));
         if (s.VolumenSistema is { } vs) _seg["disco"].Poner($"{vs.PorcUsado:0}%", "", vs.PorcUsado, N("disco"));
