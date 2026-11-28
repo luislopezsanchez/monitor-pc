@@ -90,6 +90,27 @@ sealed class VistaTorvix : StackPanel
         return g;
     }
 
+    enum EstadoEscudo { Activo, Parado, Falta, Desconocido }
+
+    /// <summary>Etiqueta de escudo: punto de color, nombre y estado en palabras. Cian activo, rojo parado, gris si falta algo.</summary>
+    static Border Escudo(string nombre, EstadoEscudo e, string ayuda)
+    {
+        var color = e switch { EstadoEscudo.Activo => Tema.Cian, EstadoEscudo.Parado => Tema.Coral, _ => Tema.Suave };
+        string texto = e switch { EstadoEscudo.Activo => "Activo", EstadoEscudo.Parado => "Parado", EstadoEscudo.Falta => nombre == "Web" ? "Sin extensión" : "Apagado", _ => "—" };
+        var dock = new DockPanel();
+        var est = new TextBlock { Text = texto, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = color, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(est, Dock.Right);
+        var punto = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = color, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(punto, Dock.Left);
+        dock.Children.Add(est); dock.Children.Add(punto);
+        dock.Children.Add(new TextBlock { Text = nombre, FontSize = 12, Foreground = Tema.Texto, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        return new Border
+        {
+            Child = dock, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 3, 6, 3),
+            Background = Tema.Alfa(color, 22), BorderBrush = Tema.Alfa(color, 70), BorderThickness = new Thickness(1), ToolTip = ayuda,
+        };
+    }
+
     void Estado()
     {
         bool activo = _t.Estado == EstadoTorvix.Activo;
@@ -124,14 +145,17 @@ sealed class VistaTorvix : StackPanel
         }
         Children.Add(hechos);
 
-        // Escudos: barra llena si está activo, vacía si no.
+        // Escudos: un estado (encendido o no), no una cantidad. Etiquetas con punto de color, dos por fila.
         Children.Add(Seccion("ESCUDOS"));
         bool web = activo && d?.NavegadorConectado == true;
-        Children.Add(Fila("Archivos", activo ? 100 : 0, activo ? "activo" : "parado", activo ? null : Tema.Coral, "Vigilancia de archivos en tiempo real"));
-        Children.Add(Fila("Web", web ? 100 : 0, web ? "activo" : d == null ? "—" : "sin extensión", web ? null : Tema.Suave,
+        var escudos = new UniformGrid { Columns = 2, Margin = new Thickness(0, 2, 0, 0) };
+        escudos.Children.Add(Escudo("Archivos", activo ? EstadoEscudo.Activo : EstadoEscudo.Parado, "Vigilancia de archivos en tiempo real"));
+        escudos.Children.Add(Escudo("Web", web ? EstadoEscudo.Activo : d == null ? EstadoEscudo.Desconocido : activo ? EstadoEscudo.Falta : EstadoEscudo.Parado,
             web ? "La extensión de Torvix está conectada al navegador" : "La protección web necesita la extensión de Torvix en el navegador"));
-        Children.Add(Fila("USB", activo ? 100 : 0, activo ? "activo" : "parado", activo ? null : Tema.Coral, "Revisión de memorias USB al conectarlas"));
-        if (d?.RedActiva == true) Children.Add(Fila("Red", activo ? 100 : 0, activo ? "activo" : "parado", activo ? null : Tema.Coral, $"{d.RedIps:N0} direcciones peligrosas vigiladas · {d.RedBloqueos} bloqueos"));
+        escudos.Children.Add(Escudo("USB", activo ? EstadoEscudo.Activo : EstadoEscudo.Parado, "Revisión de memorias USB al conectarlas"));
+        escudos.Children.Add(Escudo("Red", d?.RedActiva == true ? (activo ? EstadoEscudo.Activo : EstadoEscudo.Parado) : d == null ? EstadoEscudo.Desconocido : EstadoEscudo.Falta,
+            d?.RedActiva == true ? $"{d.RedIps:N0} direcciones peligrosas vigiladas · {d.RedBloqueos} bloqueos" : "Protección de red desactivada en Torvix"));
+        Children.Add(escudos);
 
         // Hoy: barras relativas entre sí.
         Children.Add(Seccion("HOY"));
