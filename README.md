@@ -129,7 +129,8 @@ el widget funciona igual sin él y se puede ocultar (ver más abajo).
 **Si Torvix está instalado**, el escudo muestra su estado y un clic abre su pestaña, que incluye:
 
 - **Datos clave:** protección (activa o parada), versión, fecha de las firmas y último análisis.
-- **Escudos:** archivos, web (activo si la extensión del navegador está conectada), memorias USB y red.
+- **Escudos:** archivos, web (activo si la extensión del navegador está conectada), memorias USB y red, cada uno con una
+  etiqueta de estado: «Activo» en cian, «Parado» en rojo y gris si falta algo (por ejemplo, la extensión del navegador).
 - **Hoy:** amenazas aisladas, memorias USB revisadas y elementos en cuarentena.
 - Un botón **Abrir Torvix**.
 
