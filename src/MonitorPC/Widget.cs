@@ -42,7 +42,7 @@ sealed class Orbe : FrameworkElement
     Nivel _n;
     bool _pulso;
 
-    public Orbe() { Width = Height = 42; Cursor = Cursors.Hand; }
+    public Orbe() { Width = Height = 28; Cursor = Cursors.Hand; }
 
     public void Fijar(Nivel n)
     {
@@ -61,19 +61,20 @@ sealed class Orbe : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        var c = new Point(21, 21);
+        double R = ActualWidth / 2, r = R * 0.4, gr = R * 0.15;
+        var c = new Point(R, R);
         var color = Tema.De(_n);
-        dc.DrawEllipse(Tema.Alfa(color, 38), new Pen(Tema.Alfa(color, 95), 1), c, 20.5, 20.5);
-        dc.DrawEllipse(null, new Pen(Tema.Pista, 3), c, 8, 8);
+        dc.DrawEllipse(Tema.Alfa(color, 38), new Pen(Tema.Alfa(color, 95), 1), c, R - 0.5, R - 0.5);
+        dc.DrawEllipse(null, new Pen(Tema.Pista, gr), c, r, r);
         const double ang = 250 * Math.PI / 180;
         var g = new StreamGeometry();
         using (var ctx = g.Open())
         {
-            ctx.BeginFigure(new Point(c.X, c.Y - 8), false, false);
-            ctx.ArcTo(new Point(c.X + 8 * Math.Sin(ang), c.Y - 8 * Math.Cos(ang)), new Size(8, 8), 0, true, SweepDirection.Clockwise, true, false);
+            ctx.BeginFigure(new Point(c.X, c.Y - r), false, false);
+            ctx.ArcTo(new Point(c.X + r * Math.Sin(ang), c.Y - r * Math.Cos(ang)), new Size(r, r), 0, true, SweepDirection.Clockwise, true, false);
         }
         g.Freeze();
-        dc.DrawGeometry(null, new Pen(color, 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, g);
+        dc.DrawGeometry(null, new Pen(color, gr) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, g);
     }
 }
 
@@ -81,16 +82,16 @@ sealed class Orbe : FrameworkElement
 sealed class Segmento : Border
 {
     readonly TextBlock _titulo, _valor, _extra;
-    readonly Linea _linea = new() { Margin = new Thickness(0, 3, 0, 0) };
+    readonly Linea _linea = new() { Margin = new Thickness(0, 2, 0, 0) };
     bool _activo;
 
     public Segmento(string titulo, double ancho)
     {
-        Width = ancho; Padding = new Thickness(10, 4, 10, 5); CornerRadius = new CornerRadius(10); Cursor = Cursors.Hand;
+        Width = ancho; Padding = new Thickness(7, 1, 7, 2); CornerRadius = new CornerRadius(7); Cursor = Cursors.Hand;
         Background = Brushes.Transparent; VerticalAlignment = VerticalAlignment.Center;
-        _titulo = new TextBlock { Text = titulo, FontSize = 9.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave };
-        _valor = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto };
-        _extra = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Bottom };
+        _titulo = new TextBlock { Text = titulo, FontSize = 8.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave };
+        _valor = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto };
+        _extra = new TextBlock { FontSize = 9.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 0, 0, 1), VerticalAlignment = VerticalAlignment.Bottom };
         var v = new StackPanel { Orientation = Orientation.Horizontal };
         v.Children.Add(_valor); v.Children.Add(_extra);
         var sp = new StackPanel();
@@ -114,14 +115,14 @@ sealed class Segmento : Border
 /// <summary>Pestaña de la vista ampliada: anillo y nombre.</summary>
 sealed class Pestana : Border
 {
-    public readonly Anillo Anillo = new() { Width = 48, Height = 48, Grosor = 4.5, TamTexto = 12, HorizontalAlignment = HorizontalAlignment.Center };
+    public readonly Anillo Anillo = new() { Width = 40, Height = 40, Grosor = 4, TamTexto = 10.5, HorizontalAlignment = HorizontalAlignment.Center };
     readonly TextBlock _t;
 
     public Pestana(string nombre)
     {
-        Padding = new Thickness(0, 8, 0, 7); CornerRadius = new CornerRadius(12, 12, 0, 0); Cursor = Cursors.Hand;
+        Padding = new Thickness(0, 6, 0, 5); CornerRadius = new CornerRadius(10, 10, 0, 0); Cursor = Cursors.Hand;
         BorderThickness = new Thickness(0, 2, 0, 0); BorderBrush = Brushes.Transparent; Background = Brushes.Transparent;
-        _t = new TextBlock { Text = nombre, FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) };
+        _t = new TextBlock { Text = nombre, FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) };
         var sp = new StackPanel();
         sp.Children.Add(Anillo); sp.Children.Add(_t);
         Child = sp;
@@ -139,12 +140,12 @@ sealed class Pestana : Border
 sealed class Widget : Window
 {
     static readonly (string Clave, string Nombre, double Ancho)[] Mods =
-        [("cpu", "CPU", 92), ("ram", "RAM", 70), ("gpu", "GPU", 92), ("disco", "DISCO", 72), ("red", "RED", 104), ("bat", "BATERÍA", 76)];
+        [("cpu", "CPU", 66), ("ram", "RAM", 46), ("gpu", "GPU", 66), ("disco", "DISCO", 48), ("red", "RED", 80), ("bat", "BATERÍA", 56)];
 
     readonly Contexto _c;
     readonly Border _marco;
     readonly StackPanel _detalle = new() { Margin = new Thickness(4, 0, 4, 4), Visibility = Visibility.Collapsed };
-    readonly Orbe _orbe = new() { Margin = new Thickness(0, 0, 4, 0) };
+    readonly Orbe _orbe = new() { Margin = new Thickness(0, 0, 3, 0) };
     readonly Dictionary<string, Segmento> _seg = [];
     readonly Dictionary<string, Pestana> _tab = [];
     readonly UniformGrid _tabs = new() { Rows = 1 };
@@ -154,7 +155,7 @@ sealed class Widget : Window
     readonly Border _aviso;
     readonly TextBlock _avTitulo, _avDatos, _avIr, _subtitulo, _pieTexto;
     readonly TextBlock[] _hNombre = new TextBlock[4], _hValor = new TextBlock[4];
-    readonly MiniGrafico _graf = new() { Height = 50, Margin = new Thickness(0, 10, 0, 2), Puntos = 120 };
+    readonly MiniGrafico _graf = new() { Height = 40, Margin = new Thickness(0, 8, 0, 2), Puntos = 120 };
     readonly (Grid Fila, TextBlock Nombre, Barra Barra, TextBlock Valor)[] _filas = new (Grid, TextBlock, Barra, TextBlock)[5];
     readonly Border _piePunto = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
     List<Hallazgo> _hallazgos = [];
@@ -167,7 +168,7 @@ sealed class Widget : Window
         FontFamily = Tema.Fuente; UseLayoutRounding = true; ShowActivated = false;
 
         // Barra compacta
-        var barra = new StackPanel { Orientation = Orientation.Horizontal, Height = 42, Margin = new Thickness(5, 5, 7, 5) };
+        var barra = new StackPanel { Orientation = Orientation.Horizontal, Height = 30, Margin = new Thickness(4, 4, 5, 4) };
         _orbe.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => _c.AbrirPanel("Diagnóstico")); };
         _orbe.ToolTip = "Estado general: ver diagnóstico";
         barra.Children.Add(_orbe);
@@ -180,13 +181,13 @@ sealed class Widget : Window
         }
         var flecha = new System.Windows.Shapes.Path
         {
-            Data = Geometry.Parse("M2,4 L6,8 L10,4"), Stroke = Tema.Texto, StrokeThickness = 1.8, Width = 12, Height = 12,
+            Data = Geometry.Parse("M2,4 L6,8 L10,4"), Stroke = Tema.Texto, StrokeThickness = 1.6, Width = 12, Height = 12,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, RenderTransform = _giro,
         };
         var mas = new Border
         {
-            Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Tema.Tarjeta, BorderBrush = Tema.Borde, BorderThickness = new Thickness(1),
-            Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand, Child = flecha, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Ampliar o reducir",
+            Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Tema.Tarjeta, BorderBrush = Tema.Borde, BorderThickness = new Thickness(1),
+            Margin = new Thickness(3, 0, 0, 0), Cursor = Cursors.Hand, Child = flecha, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Ampliar o reducir",
         };
         mas.MouseEnter += (_, _) => mas.Background = Tema.Pista;
         mas.MouseLeave += (_, _) => mas.Background = Tema.Tarjeta;
@@ -202,9 +203,9 @@ sealed class Widget : Window
             _tab[clave] = p;
             _tabs.Children.Add(p);
         }
-        _avTitulo = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        _avDatos = new TextBlock { FontSize = 12, Foreground = Tema.Texto, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        _avIr = new TextBlock { Text = "Qué hacer ›", FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        _avTitulo = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        _avDatos = new TextBlock { FontSize = 11.5, Foreground = Tema.Texto, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        _avIr = new TextBlock { Text = "Qué hacer ›", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var avDock = new DockPanel();
         DockPanel.SetDock(_avIr, Dock.Right); DockPanel.SetDock(_avTitulo, Dock.Left);
         avDock.Children.Add(_avIr); avDock.Children.Add(_avTitulo); avDock.Children.Add(_avDatos);
@@ -214,8 +215,8 @@ sealed class Widget : Window
         var hechos = new UniformGrid { Columns = 4 };
         for (int i = 0; i < 4; i++)
         {
-            _hNombre[i] = new TextBlock { FontSize = 10.5, Foreground = Tema.Suave };
-            _hValor[i] = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto, TextTrimming = TextTrimming.CharacterEllipsis };
+            _hNombre[i] = new TextBlock { FontSize = 10, Foreground = Tema.Suave };
+            _hValor[i] = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto, TextTrimming = TextTrimming.CharacterEllipsis };
             var sp = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
             sp.Children.Add(_hNombre[i]); sp.Children.Add(_hValor[i]);
             hechos.Children.Add(sp);
@@ -227,28 +228,28 @@ sealed class Widget : Window
         {
             var g = new Grid { Margin = new Thickness(0, 3, 0, 3) };
             g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
-            var n = new TextBlock { FontSize = 12.5, Foreground = Tema.Texto, TextTrimming = TextTrimming.CharacterEllipsis };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+            var n = new TextBlock { FontSize = 12, Foreground = Tema.Texto, TextTrimming = TextTrimming.CharacterEllipsis };
             var b = new Barra { Height = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-            var v = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto, HorizontalAlignment = HorizontalAlignment.Right };
+            var v = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto, HorizontalAlignment = HorizontalAlignment.Right };
             Grid.SetColumn(b, 1); Grid.SetColumn(v, 2);
             g.Children.Add(n); g.Children.Add(b); g.Children.Add(v);
             _filas[i] = (g, n, b, v);
             cont.Children.Add(g);
         }
-        var contenido = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(0, 0, 12, 12), Padding = new Thickness(14, 12, 14, 12), Child = cont };
+        var contenido = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(0, 0, 12, 12), Padding = new Thickness(12, 10, 12, 10), Child = cont };
 
-        _pieTexto = new TextBlock { FontSize = 12, Foreground = Tema.Suave, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        _pieTexto = new TextBlock { FontSize = 11.5, Foreground = Tema.Suave, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         var panel = new Border
         {
-            Background = Tema.Tarjeta, BorderBrush = Tema.Borde, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 5, 12, 5), Cursor = Cursors.Hand,
-            Child = new TextBlock { Text = "Panel completo", FontSize = 12, Foreground = Tema.Texto },
+            Background = Tema.Tarjeta, BorderBrush = Tema.Borde, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 3, 10, 3), Cursor = Cursors.Hand,
+            Child = new TextBlock { Text = "Panel completo", FontSize = 11.5, Foreground = Tema.Texto },
         };
         panel.MouseEnter += (_, _) => panel.Background = Tema.Pista;
         panel.MouseLeave += (_, _) => panel.Background = Tema.Tarjeta;
         panel.MouseLeftButtonDown += (_, e) => { e.Handled = true; _c.AbrirPanel(_c.Config.Pestana); };
-        var pie = new DockPanel { Margin = new Thickness(6, 10, 2, 4) };
+        var pie = new DockPanel { Margin = new Thickness(6, 8, 2, 2) };
         DockPanel.SetDock(panel, Dock.Right); DockPanel.SetDock(_piePunto, Dock.Left);
         pie.Children.Add(panel); pie.Children.Add(_piePunto); pie.Children.Add(_pieTexto);
 
@@ -353,7 +354,7 @@ sealed class Widget : Window
         var fondo = new SolidColorBrush(Color.FromArgb((byte)(cfg.Opacidad * 255), f.R, f.G, f.B));
         fondo.Freeze();
         _marco.Background = fondo;
-        _marco.CornerRadius = new CornerRadius(cfg.Ampliado ? 20 : 27);
+        _marco.CornerRadius = new CornerRadius(cfg.Ampliado ? 16 : 19);
         _detalle.Visibility = cfg.Ampliado ? Visibility.Visible : Visibility.Collapsed;
         _giro.Angle = cfg.Ampliado ? 180 : 0;
         Visibilidad();
