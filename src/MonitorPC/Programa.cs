@@ -165,13 +165,17 @@ static class Programa
             var ctx = new Contexto(app, temporal);
             if (salir != null)
                 ThreadPool.RegisterWaitForSingleObject(salir, (_, _) => app.Dispatcher.BeginInvoke(ctx.Salir), null, -1, true);
-            if (dirCaptura != null) _ = Capturar(ctx, dirCaptura);
+            Limpia = args.Contains("--limpia");
+            if (dirCaptura != null) _ = Limpia ? CapturarLimpia(ctx, dirCaptura) : Capturar(ctx, dirCaptura);
             else if (args.Contains("--panel")) ctx.AbrirPanel("Historial");
             app.Run();
         }
         catch (Exception e) { Registrar(e); }
         finally { mutex.ReleaseMutex(); }
     }
+
+    /// <summary>Modo de capturas para documentación: fondo liso y sin datos de red de la casa.</summary>
+    public static bool Limpia;
 
     const string Senal = "MonitorPC.Salir";
 
@@ -239,6 +243,87 @@ static class Programa
         }
         catch (Exception e) { Registrar(e); }
         ctx.Salir();
+    }
+
+    /// <summary>Capturas para el manual: cada pestaña del widget sobre un fondo liso, más las dos secciones de la ventana de historial y ajustes.</summary>
+    static async Task CapturarLimpia(Contexto ctx, string dir)
+    {
+        try
+        {
+            Directory.CreateDirectory(dir);
+            for (int i = 0; i < 40 && ctx.Motor.Ultima == null; i++) await Task.Delay(500);
+            await Task.Delay(3000);
+
+            // Ventana de historial y ajustes (opaca): se pone por encima de todo para que nada la tape.
+            foreach (var s in PanelVentana.Secciones)
+            {
+                ctx.AbrirPanel(s);
+                ctx.Panel!.Topmost = true;
+                await Task.Delay(2500);
+                Renderizar(ctx.Panel, Path.Combine(dir, $"{s.ToLowerInvariant()}.png"));
+            }
+            ctx.Panel!.Close();
+
+            // El widget es translúcido: se le pone detrás un fondo liso del mismo color que usa el diseño.
+            var w = ctx.Widget;
+            var fondo = new Window
+            {
+                WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Topmost = true,
+                Left = Math.Max(0, w.Left - 60), Top = Math.Max(0, w.Top - 60), Width = w.ActualWidth + 120, Height = 760,
+                Background = new RadialGradientBrush(Color.FromRgb(0x1D, 0x2B, 0x31), Color.FromRgb(0x0B, 0x0E, 0x12)) { Center = new Point(0.3, 0.1), GradientOrigin = new Point(0.3, 0.1), RadiusX = 1.1, RadiusY = 0.9 },
+            };
+            fondo.Show();
+            w.Topmost = false; w.Topmost = true;
+            await Task.Delay(1500);
+
+            ctx.Widget.Ampliar(false);
+            await Task.Delay(1200);
+            Foto(w, Path.Combine(dir, "barra.png"), 20);
+            foreach (var k in new[] { "cpu", "ram", "gpu", "disco", "red" })
+            {
+                w.Pestana(k);
+                await Task.Delay(k is "cpu" or "ram" ? 4500 : 2000);
+                Foto(w, Path.Combine(dir, $"{k}.png"), 20);
+            }
+            w.Diagnostico();
+            await Task.Delay(1800);
+            Foto(w, Path.Combine(dir, "diagnostico.png"), 20);
+            fondo.Close();
+        }
+        catch (Exception e) { Registrar(e); }
+        ctx.Salir();
+    }
+
+    /// <summary>Dibuja la ventana en una imagen sin mirar la pantalla: no sale nada que la tape.</summary>
+    static void Renderizar(Window w, string ruta)
+    {
+        var fe = (FrameworkElement)w.Content;
+        var dpi = VisualTreeHelper.GetDpi(w);
+        int an = (int)(fe.ActualWidth * dpi.DpiScaleX), al = (int)(fe.ActualHeight * dpi.DpiScaleY);
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(Tema.FondoPanel, null, new Rect(0, 0, fe.ActualWidth, fe.ActualHeight));
+            dc.DrawRectangle(new VisualBrush(fe), null, new Rect(0, 0, fe.ActualWidth, fe.ActualHeight));
+        }
+        var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(an, al, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
+        rtb.Render(dv);
+        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+        using var fs = File.Create(ruta);
+        enc.Save(fs);
+    }
+
+    static void Foto(Window w, string ruta, int margen)
+    {
+        var p = w.PointToScreen(new Point(0, 0));
+        var dpi = VisualTreeHelper.GetDpi(w);
+        var fe = (FrameworkElement)w.Content;
+        int m = (int)(margen * dpi.DpiScaleX);
+        int an = (int)(fe.ActualWidth * dpi.DpiScaleX) + 2 * m, al = (int)(fe.ActualHeight * dpi.DpiScaleY) + 2 * m;
+        using var bmp = new SD.Bitmap(an, al);
+        using (var g = SD.Graphics.FromImage(bmp)) g.CopyFromScreen((int)p.X - m, (int)p.Y - m, 0, 0, new SD.Size(an, al));
+        bmp.Save(ruta, SD.Imaging.ImageFormat.Png);
     }
 
     static void Foto(Window w, string ruta)

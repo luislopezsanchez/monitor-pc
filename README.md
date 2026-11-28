@@ -5,6 +5,8 @@ CPU, memoria, tarjeta gráfica, discos y red en una barra pequeña que se despli
 
 Hecho por **Luis López Sánchez**. Licencia MIT.
 
+![Barra con un aviso de refrigeración](docs/img/barra.png)
+
 - Windows 10 y 11 (64 bits). Funciona en cualquier equipo: lo que no existe (batería, GPU dedicada, sensores…) se oculta solo.
 - Escrito en C# / .NET 10 con WPF. Una sola ventana, sin servicios y sin enviar datos a ningún sitio.
 - Consume alrededor del 0,3–0,5 % de CPU.
@@ -38,6 +40,8 @@ Hecho por **Luis López Sánchez**. Licencia MIT.
 | **⌄** (botón de la derecha) | Despliega o recoge el detalle. | — |
 | **BATERÍA** | Solo aparece en portátiles. | — |
 
+En la imagen de arriba la CPU está caliente: el círculo y la franja inferior lo avisan.
+
 Puedes **arrastrar** el widget desde cualquier punto. Se queda dentro de la pantalla en la que lo sueltas y recuerda su posición.
 
 ### La franja de aviso
@@ -62,6 +66,20 @@ componente, cuatro datos clave, un gráfico de los últimos 2 minutos y una list
 | **GPU** | Temperatura, VRAM, consumo, FPS | Uso y temperatura | Los 5 programas que más usan la gráfica |
 | **DISCO** | Espacio libre, temperatura, lectura, escritura | Lectura y escritura | Cada disco físico con su temperatura, vida útil y sus unidades con el espacio ocupado |
 | **RED** | Descarga, subida, enlace, IP local | Descarga y subida | Total de la sesión y **consumo de los últimos 7 días** |
+
+<table>
+<tr>
+<td><img src="docs/img/cpu.png" alt="Pestaña CPU" width="330"></td>
+<td><img src="docs/img/ram.png" alt="Pestaña RAM" width="330"></td>
+</tr>
+<tr>
+<td><img src="docs/img/gpu.png" alt="Pestaña GPU" width="330"></td>
+<td><img src="docs/img/disco.png" alt="Pestaña DISCO" width="330"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/img/red.png" alt="Pestaña RED con los últimos 7 días" width="330"></td>
+</tr>
+</table>
 
 **Detalles que no se ven a simple vista**
 
@@ -88,6 +106,8 @@ Cuando hay problemas, cada uno muestra:
 3. **Qué hacer**, paso a paso.
 
 Debajo aparecen los **avisos recientes** con su hora. «‹ Volver» (o pulsar cualquier pestaña) regresa a la vista normal.
+
+![Diagnóstico dentro del widget](docs/img/diagnostico.png)
 
 Lo que detecta ahora mismo:
 
@@ -129,6 +149,10 @@ para mostrar u ocultar el widget, abrir Historial y ajustes o salir.
 
 Ventana pequeña. Se abre con el botón **Historial y ajustes** del pie del widget desplegado, desde el menú del botón
 derecho o desde la bandeja.
+
+![Historial](docs/img/historial.png)
+
+![Ajustes](docs/img/ajustes.png)
 
 - **Historial:** gráficos de CPU y memoria, GPU y temperaturas de **1 hora, 24 horas, 7 días o 30 días**. Se guarda un punto por minuto.
 - **Ajustes:**
@@ -200,6 +224,7 @@ powershell -File instalador\compilar.ps1              # publica y genera publica
 | Argumento | Qué hace |
 | :--- | :--- |
 | `--captura <carpeta>` | Fotografía el widget en cada pestaña y sale |
+| `--captura <carpeta> --limpia` | Lo mismo sobre un fondo liso y con la IP ocultada: son las imágenes de este manual (`docs/img`) |
 | `--panel` | Abre la ventana de historial y ajustes |
 | `--salir` | Pide a la instancia abierta que se cierre (lo usa el instalador) |
 | `--inicio si\|no` | Activa o desactiva el inicio con Windows |

@@ -660,7 +660,7 @@ sealed class Widget : Window
                 break;
             case "red":
                 hechos = [("Descarga", s.RedBajada is double b ? Util.Velocidad(b) : null), ("Subida", s.RedSubida is double su ? Util.Velocidad(su) : null),
-                    ("Enlace", s.RedEnlaceMbps is long e ? (e >= 1000 ? $"{e / 1000.0:0.#} Gb/s" : $"{e} Mb/s") : null), ("IP local", s.RedIp)];
+                    ("Enlace", s.RedEnlaceMbps is long e ? (e >= 1000 ? $"{e / 1000.0:0.#} Gb/s" : $"{e} Mb/s") : null), ("IP local", Programa.Limpia ? "192.168.0.10" : s.RedIp)];
                 _graf.Serie = m.SBajada; _graf.Serie2 = m.SSubida; _graf.Fijo100 = false; _graf.MinEscala = 100 * 1024; _graf.Trazo = Tema.Cian;
                 Leyenda(_leyenda, "descarga", Tema.Cian, "subida", Tema.Ambar); leyenda = true;
                 _subtitulo.Text = "ESTA SESIÓN";
