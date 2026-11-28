@@ -559,10 +559,10 @@ sealed class Widget : Window
                 filas.Add(("Recibido", 100 * s.RedSesionBajada / ms, Util.Tam(s.RedSesionBajada), null));
                 filas.Add(("Enviado", 100 * s.RedSesionSubida / ms, Util.Tam(s.RedSesionSubida), null));
                 semana = _c.Historial != null;
-                if (semana && (DateTime.Now - _semanaLeida).TotalSeconds >= 30)
+                if (semana && (DateTime.Now - _semanaLeida).TotalSeconds >= 15)
                 {
                     _semanaLeida = DateTime.Now;
-                    try { _semana.Fijar(_c.Historial!.RedPorDia(7)); } catch (Exception ex) { Programa.Registrar(ex); }
+                    try { _semana.Fijar(_c.Historial!.RedPorDia(7), _c.Historial.Ritmo(60)); } catch (Exception ex) { Programa.Registrar(ex); }
                 }
                 break;
             default:

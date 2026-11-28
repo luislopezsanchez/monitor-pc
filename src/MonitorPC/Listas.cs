@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Windows.Threading;
 
 namespace MonitorPC;
@@ -208,48 +209,105 @@ sealed class ListaDiscos : StackPanel
     }
 }
 
-/// <summary>Tráfico de red de los últimos 7 días: descargado y subido, con barras para comparar.</summary>
+/// <summary>
+/// Tráfico de red de los últimos 7 días: por día, una barra de descarga y otra de subida, en escala logarítmica
+/// (un día de 20 GB no aplasta a uno de 50 MB). Hoy se dibuja lo medido y, más tenue, la estimación hasta el final del día.
+/// </summary>
 sealed class Semana : StackPanel
 {
-    readonly (TextBlock Dia, Barra Baja, Barra Sube, TextBlock Texto)[] _f = new (TextBlock, Barra, Barra, TextBlock)[7];
+    readonly TextBlock _hoy = new() { FontSize = 11, Foreground = Tema.Texto, Margin = new Thickness(0, 0, 0, 6), TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly Barras _barras = new();
 
     public Semana()
     {
-        for (int i = 0; i < 7; i++)
-        {
-            var g = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(132) });
-            var dia = new TextBlock { FontSize = 11.5, Foreground = Tema.Texto, VerticalAlignment = VerticalAlignment.Center };
-            var barras = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0) };
-            var baja = new Barra { Height = 3 }; var sube = new Barra { Height = 3, Margin = new Thickness(0, 2, 0, 0) };
-            barras.Children.Add(baja); barras.Children.Add(sube);
-            var tx = new TextBlock { FontSize = 11, Foreground = Tema.Texto, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(barras, 1); Grid.SetColumn(tx, 2);
-            g.Children.Add(dia); g.Children.Add(barras); g.Children.Add(tx);
-            _f[i] = (dia, baja, sube, tx);
-            Children.Add(g);
-        }
+        Children.Add(_hoy);
+        Children.Add(_barras);
     }
 
-    public void Fijar(List<(DateTime Dia, double? Bajada, double? Subida)> d)
+    /// <param name="ritmo">Ritmo de la última hora (bytes/s): la estimación supone que sigue igual hasta medianoche.</param>
+    public void Fijar(List<(DateTime Dia, double? Bajada, double? Subida)> d, (double Bajada, double Subida)? ritmo)
     {
-        double max = Math.Max(1, d.Max(x => Math.Max(x.Bajada ?? 0, x.Subida ?? 0)));
-        var es = new System.Globalization.CultureInfo("es-ES");
-        for (int i = 0; i < _f.Length && i < d.Count; i++)
+        var hoy = d.LastOrDefault(x => x.Dia == DateTime.Today);
+        double? estB = null, estS = null;
+        if (hoy.Bajada is double b && ritmo is { } r)
         {
-            var (dia, b, s) = d[d.Count - 1 - i]; // hoy arriba
-            var f = _f[i];
-            f.Dia.Text = dia == DateTime.Today ? "hoy" : dia.ToString("ddd d", es);
-            f.Dia.Foreground = dia == DateTime.Today ? Tema.Texto : Tema.Suave;
-            bool hay = b != null;
-            f.Baja.Visibility = f.Sube.Visibility = hay ? Visibility.Visible : Visibility.Hidden;
-            if (hay) { f.Baja.Fijar(100 * b!.Value / max, Nivel.Normal); f.Sube.Fijar(100 * (s ?? 0) / max, Nivel.Advertencia); }
-            f.Texto.Inlines.Clear();
-            if (!hay) { f.Texto.Inlines.Add(new System.Windows.Documents.Run("sin datos") { Foreground = Tema.Suave }); continue; }
-            f.Texto.Inlines.Add(new System.Windows.Documents.Run("↓ " + Util.Tam(b!.Value)) { Foreground = Tema.Cian });
-            f.Texto.Inlines.Add(new System.Windows.Documents.Run("   ↑ " + Util.Tam(s ?? 0)) { Foreground = Tema.Ambar });
+            double resto = Math.Max(0, (DateTime.Today.AddDays(1) - DateTime.Now).TotalSeconds);
+            estB = b + r.Bajada * resto;
+            estS = (hoy.Subida ?? 0) + r.Subida * resto;
+        }
+        _hoy.Inlines.Clear();
+        if (hoy.Bajada is double hb)
+        {
+            _hoy.Inlines.Add(new System.Windows.Documents.Run("Hoy  "));
+            _hoy.Inlines.Add(new System.Windows.Documents.Run("↓ " + Util.Tam(hb)) { Foreground = Tema.Cian, FontWeight = FontWeights.SemiBold });
+            _hoy.Inlines.Add(new System.Windows.Documents.Run("  ↑ " + Util.Tam(hoy.Subida ?? 0)) { Foreground = Tema.Ambar, FontWeight = FontWeights.SemiBold });
+            if (estB is double eb)
+                _hoy.Inlines.Add(new System.Windows.Documents.Run($"   ·  a este ritmo, al final del día ≈ {Util.Tam(eb)} / {Util.Tam(estS ?? 0)}") { Foreground = Tema.Suave });
+        }
+        else _hoy.Inlines.Add(new System.Windows.Documents.Run("Calculando el consumo de hoy…") { Foreground = Tema.Suave });
+
+        var es = new System.Globalization.CultureInfo("es-ES");
+        ToolTip = string.Join("\n", d.AsEnumerable().Reverse().Select(x => $"{(x.Dia == DateTime.Today ? "Hoy" : x.Dia.ToString("dddd d", es))}: " +
+            (x.Bajada is double xb ? $"↓ {Util.Tam(xb)}  ↑ {Util.Tam(x.Subida ?? 0)}" : "sin datos")));
+        _barras.Fijar(d, estB, estS);
+    }
+
+    sealed class Barras : FrameworkElement
+    {
+        static readonly string[] Letras = ["D", "L", "M", "X", "J", "V", "S"];
+        List<(DateTime Dia, double? Bajada, double? Subida)> _d = [];
+        double? _estB, _estS;
+
+        public Barras() { Height = 66; }
+
+        public void Fijar(List<(DateTime, double?, double?)> d, double? estB, double? estS)
+        {
+            _d = d; _estB = estB; _estS = estS;
+            InvalidateVisual();
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            int n = _d.Count;
+            if (n == 0) return;
+            double w = ActualWidth, alto = ActualHeight - 16, slot = w / n;
+            const double barra = 8, hueco = 3;
+            // Escala logarítmica en MB: log(1 + v).
+            double Log(double v) => Math.Log10(1 + v / 1048576);
+            double max = 0;
+            foreach (var (_, b, s) in _d) max = Math.Max(max, Math.Max(Log(b ?? 0), Log(s ?? 0)));
+            max = Math.Max(max, Math.Max(Log(_estB ?? 0), Log(_estS ?? 0)));
+            if (max <= 0) max = 1;
+            double ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            var tipo = new Typeface(Tema.Fuente, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+
+            for (int i = 0; i < n; i++)
+            {
+                var (dia, b, s) = _d[i];
+                bool esHoy = dia == DateTime.Today;
+                double cx = slot * i + slot / 2, x1 = cx - barra - hueco / 2, x2 = cx + hueco / 2;
+                void Columna(double x, double? v, double? est, Brush color)
+                {
+                    if (v == null) // sin datos: un trazo gris corto, como base vacía
+                    {
+                        dc.DrawRoundedRectangle(Tema.Pista, null, new Rect(x, alto - 4, barra, 4), 2, 2);
+                        return;
+                    }
+                    if (est is double e && e > v)
+                    {
+                        double he = Math.Max(4, alto * Log(e) / max);
+                        dc.DrawRoundedRectangle(Tema.Alfa(color, 60), null, new Rect(x, alto - he, barra, he), 2, 2);
+                    }
+                    double h = Math.Max(4, alto * Log(v.Value) / max);
+                    dc.DrawRoundedRectangle(color, null, new Rect(x, alto - h, barra, h), 2, 2);
+                }
+                Columna(x1, b, esHoy ? _estB : null, Tema.Cian);
+                Columna(x2, b == null ? null : s ?? 0, esHoy ? _estS : null, Tema.Ambar);
+                var ft = new FormattedText(Letras[(int)dia.DayOfWeek], CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, tipo,
+                    10.5, esHoy ? Tema.Texto : Tema.Suave, ppd);
+                if (esHoy) dc.DrawRoundedRectangle(Tema.Resalte, null, new Rect(cx - 10, alto + 2, 20, 14), 4, 4);
+                dc.DrawText(ft, new Point(cx - ft.Width / 2, alto + 2.5));
+            }
         }
     }
 }

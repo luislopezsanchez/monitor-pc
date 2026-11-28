@@ -91,6 +91,19 @@ public sealed class Historial : IDisposable
         return r;
     }
 
+    /// <summary>Ritmo medio (bytes/s) de descarga y subida en los últimos <paramref name="minutos"/> minutos guardados.</summary>
+    public (double Bajada, double Subida)? Ritmo(int minutos)
+    {
+        lock (_l)
+        {
+            using var k = _c.CreateCommand();
+            k.CommandText = "select avg(bajada), avg(subida), count(*) from minuto where t >= $d and bajada is not null";
+            k.Parameters.AddWithValue("$d", DateTimeOffset.Now.AddMinutes(-minutos).ToUnixTimeSeconds());
+            using var rd = k.ExecuteReader();
+            if (!rd.Read() || rd.GetInt32(2) < Math.Min(15, minutos)) return null;
+            return (rd.GetDouble(0), rd.IsDBNull(1) ? 0 : rd.GetDouble(1));
+        }
+    }
     void Volcar()
     {
         VolcarRed();

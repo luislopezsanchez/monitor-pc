@@ -50,6 +50,9 @@ public sealed class Config
         return c;
     }
 
+    /// <summary>Para registrar los fallos al guardar (el núcleo no escribe registros por su cuenta).</summary>
+    public static Action<Exception>? Error;
+
     public void Guardar()
     {
         if (Ruta.Length == 0) return;
@@ -58,6 +61,6 @@ public sealed class Config
             Directory.CreateDirectory(Path.GetDirectoryName(Ruta)!);
             File.WriteAllText(Ruta, JsonSerializer.Serialize(this, Opc));
         }
-        catch { }
+        catch (Exception e) { Error?.Invoke(e); }
     }
 }

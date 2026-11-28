@@ -18,11 +18,14 @@ sealed class Contexto
     public readonly WF.NotifyIcon Bandeja;
     public PanelVentana? Panel;
     readonly bool _temporal;
+    int _errHist, _muestras;
 
     public Contexto(Application app, string? carpetaConfig)
     {
         App = app;
         _temporal = carpetaConfig != null;
+        Config.Error = Programa.Registrar;
+        Motor.Traza = Programa.Anotar;
         Config = Config.Cargar(carpetaConfig);
         Vigilante = new Vigilante(Config);
         try { Historial = new Historial(Historial.RutaPorDefecto); } catch (Exception e) { Programa.Registrar(e); }
@@ -32,8 +35,11 @@ sealed class Contexto
 
         Motor.Muestra += s =>
         {
+            if (++_muestras is 5 or 75) Programa.Anotar($"muestra {_muestras}: historial={(Historial != null)} activo={Config.Historial}");
             Vigilante.Evaluar(s);
-            if (Config.Historial) Historial?.Agregar(s);
+            if (Config.Historial)
+                try { Historial?.Agregar(s); }
+                catch (Exception e) { if (_errHist++ < 3) Programa.Registrar(e); }
             App.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { Widget.Actualizar(s); Panel?.Actualizar(s); });
         };
         Vigilante.Nueva += a => App.Dispatcher.BeginInvoke(() =>
@@ -156,6 +162,7 @@ static class Programa
                 temporal = Path.Combine(Path.GetTempPath(), "monitorpc-captura");
                 if (Directory.Exists(temporal)) Directory.Delete(temporal, true);
             }
+            Anotar($"inicio v{typeof(Programa).Assembly.GetName().Version} admin={admin} args={string.Join(" ", args)} datos={Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)}");
             var ctx = new Contexto(app, temporal);
             if (salir != null)
                 ThreadPool.RegisterWaitForSingleObject(salir, (_, _) => app.Dispatcher.BeginInvoke(ctx.Salir), null, -1, true);
@@ -180,6 +187,17 @@ static class Programa
             return EventWaitHandleAcl.Create(false, EventResetMode.AutoReset, Senal, out _, seg);
         }
         catch (Exception e) { Registrar(e); return null; }
+    }
+
+    public static void Anotar(string linea)
+    {
+        try
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonitorPC");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "errores.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {linea}\n");
+        }
+        catch { }
     }
 
     public static void Registrar(Exception e)

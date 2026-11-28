@@ -23,6 +23,20 @@ public sealed class Motor : IDisposable
     public volatile bool ConProcesosWidget;
     /// <summary>Interruptores de diagnóstico para medir el coste de cada fuente.</summary>
     public bool UsarSensores = true, UsarContadoresGpu = true, UsarFps = true;
+    /// <summary>Recibe avisos de diagnóstico del motor (p. ej. un paso que tarda demasiado).</summary>
+    public static Action<string>? Traza;
+    readonly Stopwatch _paso = new();
+    string _lento = "";
+    int _trazas;
+    Timer? _vigia;
+    void Medir(string nombre, Action a)
+    {
+        _paso.Restart();
+        _lento = nombre;
+        Seguro(a);
+        _paso.Stop();
+        if (_paso.ElapsedMilliseconds > 800 && _trazas++ < 20) Traza?.Invoke($"paso lento: {nombre} {_paso.ElapsedMilliseconds} ms");
+    }
 
     public readonly Serie SCpu = new(), SRam = new(), SGpu = new(), SVram = new(), SBajada = new(), SSubida = new(),
         SLectura = new(), SEscritura = new(), STempCpu = new(), STempGpu = new();
@@ -60,6 +74,8 @@ public sealed class Motor : IDisposable
 
     public void Iniciar()
     {
+        // Vigía: si un paso lleva más de 5 s sin terminar, lo anota (un paso colgado no llegaría a anotarse solo).
+        _vigia = new Timer(_ => { if (_paso.IsRunning && _paso.ElapsedMilliseconds > 5000 && _trazas++ < 20) Traza?.Invoke($"bloqueado en: {_lento} ({_paso.ElapsedMilliseconds / 1000} s)"); }, null, 5000, 5000);
         _hilo = new Thread(Bucle) { IsBackground = true, Name = "Motor", Priority = ThreadPriority.BelowNormal };
         _hilo.Start();
     }
@@ -132,10 +148,10 @@ public sealed class Motor : IDisposable
     void Tick(long n)
     {
         _pdh.Collect();
-        if (n % 30 == 0) { Seguro(Topologia); Seguro(ElegirRed); }
-        if (n % 3 == 0) Seguro(_sens.Rapido); // la fuente más cara del motor: cada 3 s
-        if (_admin && _sens.HayDiscos && n % 300 == 2) Seguro(_sens.LeerDiscos);
-        if (ConProcesos || ConProcesosWidget) { if (n % 2 == 0) Seguro(Procesos); }
+        if (n % 30 == 0) { Medir("topología", Topologia); Medir("red", ElegirRed); }
+        if (n % 3 == 0) Medir("sensores", _sens.Rapido); // la fuente más cara del motor: cada 3 s
+        if (_admin && _sens.HayDiscos && n % 300 == 2) Medir("discos", _sens.LeerDiscos);
+        if (ConProcesos || ConProcesosWidget) { if (n % 2 == 0) Medir("procesos", Procesos); }
         else if (_prevCpu.Count > 0) { _prevCpu.Clear(); _topCpu = []; _topRam = []; }
 
         // CPU
@@ -235,9 +251,9 @@ public sealed class Motor : IDisposable
         });
 
         IReadOnlyList<Proceso> topGpu = [];
-        Seguro(() => topGpu = ProcesosGpu());
+        Medir("gpu-procesos", () => topGpu = ProcesosGpu());
         LecturaFps? fps = null;
-        Seguro(() => fps = _fps.Leer());
+        Medir("fps", () => fps = _fps.Leer());
 
         var ins = new Instantanea
         {
@@ -258,7 +274,7 @@ public sealed class Motor : IDisposable
         STempCpu.Add(ins.CpuTemp); STempGpu.Add(gpu?.Temp);
 
         Ultima = ins;
-        Seguro(() => Muestra?.Invoke(ins));
+        Medir("muestra", () => Muestra?.Invoke(ins));
     }
 
     /// <summary>Discos físicos, volúmenes, temperaturas básicas y batería. Cada 30 s: detecta USB que entran y salen.</summary>
