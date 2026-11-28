@@ -443,7 +443,7 @@ sealed class VistaAjustes : Vista
         visible = Casilla("Siempre visible por encima de las demás ventanas", cfg.SiempreVisible, v => { cfg.SiempreVisible = v; if (v) { cfg.Anclado = false; anclado.IsChecked = false; } });
         anclado = Casilla("Anclar al escritorio (detrás de las demás ventanas)", cfg.Anclado, v => { cfg.Anclado = v; if (v) { cfg.SiempreVisible = false; visible.IsChecked = false; } });
         w.Children.Add(visible); w.Children.Add(anclado);
-        w.Children.Add(Casilla("Disposición horizontal", cfg.Horizontal, v => cfg.Horizontal = v));
+        w.Children.Add(Casilla("Mostrar el widget ampliado", cfg.Ampliado, v => cfg.Ampliado = v));
         w.Children.Add(Casilla("Bloquear posición", cfg.Bloqueado, v => cfg.Bloqueado = v));
         w.Children.Add(Deslizador("Opacidad del fondo", 30, 100, cfg.Opacidad * 100, "%", v => cfg.Opacidad = v / 100));
         Children.Add(UI.Tarjeta("Widget", w));
@@ -517,9 +517,57 @@ sealed class VistaAjustes : Vista
     };
 }
 
+/// <summary>Diagnóstico: qué pasa, con qué datos y qué hacer, en lenguaje llano.</summary>
+sealed class VistaDiagnostico : Vista
+{
+    readonly Contexto _c;
+    string _firma = "?";
+
+    public VistaDiagnostico(Contexto c) { _c = c; }
+
+    public override void Actualizar(Instantanea s)
+    {
+        var h = _c.Diagnosticar(s);
+        // Solo se redibuja cuando cambia el conjunto de hallazgos, no cada segundo.
+        string firma = string.Join("|", h.Select(x => x.Titulo + x.Nivel)) + "#" + s.NivelSensores;
+        if (firma == _firma) return;
+        _firma = firma;
+        Children.Clear();
+        var peor = Reglas.Peor(h);
+        var color = Tema.De(peor);
+        var cab = new StackPanel();
+        cab.Children.Add(UI.T(peor switch { Nivel.Critico => "▲  Tu equipo requiere atención", Nivel.Advertencia => "▲  Hay algo que conviene revisar", _ => "✓  Tu equipo está en buen estado" }, 21, color, true));
+        cab.Children.Add(UI.T(h.Count == 0 ? "No se ha detectado ningún problema con los datos disponibles." : $"{h.Count} {(h.Count == 1 ? "hallazgo" : "hallazgos")}. Se revisa de forma continua.", 13, Tema.Suave));
+        var tc = UI.Tarjeta(null, cab);
+        tc.Background = Tema.Alfa(color, 26); tc.BorderBrush = Tema.Alfa(color, 90); tc.BorderThickness = new Thickness(1);
+        Children.Add(tc);
+
+        foreach (var x in h)
+        {
+            var col = Tema.De(x.Nivel);
+            var sp = new StackPanel();
+            sp.Children.Add(UI.T((x.Nivel == Nivel.Critico ? "Crítico · " : "Aviso · ") + x.Titulo, 15, col, true));
+            var que = UI.T(x.Que); que.Margin = new Thickness(0, 7, 0, 0);
+            sp.Children.Add(que);
+            var datos = UI.T(string.Join("   ·   ", x.Datos), 12.5, Tema.Suave); datos.Margin = new Thickness(0, 8, 0, 0);
+            sp.Children.Add(datos);
+            var q = UI.T("QUÉ HACER", 11, Tema.Suave, true); q.Margin = new Thickness(0, 11, 0, 3);
+            sp.Children.Add(q);
+            for (int i = 0; i < x.Hacer.Count; i++) sp.Children.Add(UI.T($"{i + 1}.  {x.Hacer[i]}"));
+            var t = UI.Tarjeta(null, sp);
+            t.BorderBrush = col; t.BorderThickness = new Thickness(3, 0, 0, 0);
+            Children.Add(t);
+        }
+        if (s.NivelSensores < 3)
+            Children.Add(UI.T(s.NivelSensores == 1
+                ? "Sin administrador no se lee la temperatura del procesador ni la de algunos discos: el diagnóstico es parcial. Ábrelo como administrador desde Ajustes."
+                : "Falta el controlador de sensores: no se puede vigilar la temperatura del procesador.", 12, Tema.Suave));
+    }
+}
+
 sealed class PanelVentana : Window
 {
-    public static readonly string[] Secciones = ["Resumen", "CPU", "Memoria", "GPU", "Almacenamiento", "Red", "Historial", "Ajustes"];
+    public static readonly string[] Secciones = ["Diagnóstico", "Resumen", "CPU", "Memoria", "GPU", "Almacenamiento", "Red", "Historial", "Ajustes"];
     readonly Contexto _c;
     readonly ListBox _nav = new();
     readonly ScrollViewer _zona = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(22, 20, 22, 8) };
@@ -558,6 +606,7 @@ sealed class PanelVentana : Window
         if (_nav.SelectedIndex < 0) return;
         _vista = Secciones[_nav.SelectedIndex] switch
         {
+            "Diagnóstico" => new VistaDiagnostico(_c),
             "CPU" => new VistaCpu(_c),
             "Memoria" => new VistaMemoria(_c),
             "GPU" => new VistaGpu(_c),

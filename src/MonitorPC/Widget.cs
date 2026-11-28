@@ -1,58 +1,163 @@
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
+using System.Windows.Media.Animation;
 
 namespace MonitorPC;
 
-/// <summary>Un bloque del widget: anillo + título + dato + minigráfico.</summary>
-sealed class Modulo : Border
+/// <summary>Línea fina bajo cada valor de la barra; se desliza hasta el valor nuevo.</summary>
+sealed class Linea : FrameworkElement
 {
-    public readonly Anillo Anillo = new() { Width = 44, Height = 44, VerticalAlignment = VerticalAlignment.Center };
-    public readonly TextBlock Titulo, Dato, Pie;
-    public readonly MiniGrafico Mini = new() { Height = 18, Margin = new Thickness(0, 4, 0, 0) };
-    public readonly Barra Barra = new() { Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed };
-    readonly string _nombre;
+    public static readonly DependencyProperty MostradoProperty = DependencyProperty.Register(nameof(Mostrado), typeof(double),
+        typeof(Linea), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    public double Mostrado { get => (double)GetValue(MostradoProperty); set => SetValue(MostradoProperty, value); }
+    Nivel _n;
+    bool _ini;
 
-    public Modulo(string nombre, Serie? serie)
+    public Linea() { Height = 2; }
+
+    public void Fijar(double? valor, Nivel n)
     {
-        _nombre = nombre;
-        CornerRadius = new CornerRadius(11); Padding = new Thickness(8, 7, 10, 7); Margin = new Thickness(2);
-        Background = Brushes.Transparent; Width = 214; Cursor = Cursors.Hand;
-        Titulo = new TextBlock { Text = nombre, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave };
-        Dato = new TextBlock { FontSize = 12.5, Foreground = Tema.Texto, HorizontalAlignment = HorizontalAlignment.Right };
-        Pie = new TextBlock { FontSize = 11, Foreground = Tema.Suave, Margin = new Thickness(0, 3, 0, 0), Visibility = Visibility.Collapsed };
-        var cab = new DockPanel();
-        DockPanel.SetDock(Dato, Dock.Right);
-        cab.Children.Add(Dato); cab.Children.Add(Titulo);
-        var der = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-        der.Children.Add(cab);
-        if (serie != null) { Mini.Serie = serie; der.Children.Add(Mini); }
-        der.Children.Add(Barra); der.Children.Add(Pie);
-        var g = new Grid();
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.ColumnDefinitions.Add(new ColumnDefinition());
-        Grid.SetColumn(der, 1);
-        g.Children.Add(Anillo); g.Children.Add(der);
-        Child = g;
-        MouseEnter += (_, _) => Background = Tema.Resalte;
-        MouseLeave += (_, _) => Background = Brushes.Transparent;
+        double d = Math.Clamp(valor ?? 0, 0, 100);
+        if (n != _n) { _n = n; InvalidateVisual(); }
+        if (!_ini || !IsVisible) { _ini = true; BeginAnimation(MostradoProperty, null); Mostrado = d; }
+        else if (Math.Abs(d - Mostrado) > 0.8)
+        {
+            var a = new DoubleAnimation(d, TimeSpan.FromMilliseconds(600)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            Timeline.SetDesiredFrameRate(a, 20);
+            BeginAnimation(MostradoProperty, a);
+        }
     }
 
-    /// <summary>El estado no depende solo del color: también se marca en el título.</summary>
-    public void Estado(Nivel n)
+    protected override void OnRender(DrawingContext dc)
     {
-        Titulo.Text = n switch { Nivel.Critico => _nombre + "  ▲ crítico", Nivel.Advertencia => _nombre + "  ▲", _ => _nombre };
-        Titulo.Foreground = n == Nivel.Normal ? Tema.Suave : Tema.De(n);
+        double w = ActualWidth, h = ActualHeight;
+        dc.DrawRoundedRectangle(Tema.Pista, null, new Rect(0, 0, w, h), 1, 1);
+        if (Mostrado > 0.5) dc.DrawRoundedRectangle(Tema.De(_n), null, new Rect(0, 0, Math.Max(h, w * Mostrado / 100), h), 1, 1);
     }
 }
 
+/// <summary>Círculo de estado general: toma el color del peor aviso y late si es crítico.</summary>
+sealed class Orbe : FrameworkElement
+{
+    Nivel _n;
+    bool _pulso;
+
+    public Orbe() { Width = Height = 42; Cursor = Cursors.Hand; }
+
+    public void Fijar(Nivel n)
+    {
+        if (n != _n) { _n = n; InvalidateVisual(); }
+        bool pulso = n == Nivel.Critico && IsVisible;
+        if (pulso == _pulso) return;
+        _pulso = pulso;
+        if (pulso)
+        {
+            var p = new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+            Timeline.SetDesiredFrameRate(p, 15);
+            BeginAnimation(OpacityProperty, p);
+        }
+        else BeginAnimation(OpacityProperty, null);
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        var c = new Point(21, 21);
+        var color = Tema.De(_n);
+        dc.DrawEllipse(Tema.Alfa(color, 38), new Pen(Tema.Alfa(color, 95), 1), c, 20.5, 20.5);
+        dc.DrawEllipse(null, new Pen(Tema.Pista, 3), c, 8, 8);
+        const double ang = 250 * Math.PI / 180;
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(new Point(c.X, c.Y - 8), false, false);
+            ctx.ArcTo(new Point(c.X + 8 * Math.Sin(ang), c.Y - 8 * Math.Cos(ang)), new Size(8, 8), 0, true, SweepDirection.Clockwise, true, false);
+        }
+        g.Freeze();
+        dc.DrawGeometry(null, new Pen(color, 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, g);
+    }
+}
+
+/// <summary>Un valor de la barra compacta: título, cifra, dato secundario y línea animada.</summary>
+sealed class Segmento : Border
+{
+    readonly TextBlock _titulo, _valor, _extra;
+    readonly Linea _linea = new() { Margin = new Thickness(0, 3, 0, 0) };
+    bool _activo;
+
+    public Segmento(string titulo, double ancho)
+    {
+        Width = ancho; Padding = new Thickness(10, 4, 10, 5); CornerRadius = new CornerRadius(10); Cursor = Cursors.Hand;
+        Background = Brushes.Transparent; VerticalAlignment = VerticalAlignment.Center;
+        _titulo = new TextBlock { Text = titulo, FontSize = 9.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave };
+        _valor = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto };
+        _extra = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Bottom };
+        var v = new StackPanel { Orientation = Orientation.Horizontal };
+        v.Children.Add(_valor); v.Children.Add(_extra);
+        var sp = new StackPanel();
+        sp.Children.Add(_titulo); sp.Children.Add(v); sp.Children.Add(_linea);
+        Child = sp;
+        MouseEnter += (_, _) => Background = Tema.Resalte;
+        MouseLeave += (_, _) => Background = _activo ? Tema.Resalte : Brushes.Transparent;
+    }
+
+    public void Poner(string valor, string extra, double? porc, Nivel n)
+    {
+        _valor.Text = valor; _extra.Text = extra;
+        var c = n == Nivel.Normal ? Tema.Suave : Tema.De(n);
+        _titulo.Foreground = c; _extra.Foreground = c;
+        _linea.Fijar(porc, n);
+    }
+
+    public void Activo(bool a) { _activo = a; if (!IsMouseOver) Background = a ? Tema.Resalte : Brushes.Transparent; }
+}
+
+/// <summary>Pestaña de la vista ampliada: anillo y nombre.</summary>
+sealed class Pestana : Border
+{
+    public readonly Anillo Anillo = new() { Width = 48, Height = 48, Grosor = 4.5, TamTexto = 12, HorizontalAlignment = HorizontalAlignment.Center };
+    readonly TextBlock _t;
+
+    public Pestana(string nombre)
+    {
+        Padding = new Thickness(0, 8, 0, 7); CornerRadius = new CornerRadius(12, 12, 0, 0); Cursor = Cursors.Hand;
+        BorderThickness = new Thickness(0, 2, 0, 0); BorderBrush = Brushes.Transparent; Background = Brushes.Transparent;
+        _t = new TextBlock { Text = nombre, FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) };
+        var sp = new StackPanel();
+        sp.Children.Add(Anillo); sp.Children.Add(_t);
+        Child = sp;
+    }
+
+    public void Activa(bool a, Nivel n)
+    {
+        Background = a ? Tema.Tarjeta : Brushes.Transparent;
+        BorderBrush = a ? Tema.De(n) : Brushes.Transparent;
+        _t.Foreground = a ? Tema.Texto : Tema.Suave;
+    }
+}
+
+/// <summary>Widget de escritorio: barra compacta con los valores clave y, al ampliar, el detalle de cada recurso.</summary>
 sealed class Widget : Window
 {
+    static readonly (string Clave, string Nombre, double Ancho)[] Mods =
+        [("cpu", "CPU", 92), ("ram", "RAM", 70), ("gpu", "GPU", 92), ("disco", "DISCO", 72), ("red", "RED", 104), ("bat", "BATERÍA", 76)];
+
     readonly Contexto _c;
-    readonly StackPanel _pila = new();
     readonly Border _marco;
-    readonly Modulo _cpu, _ram, _gpu, _disco, _red, _bat;
-    readonly Dictionary<string, Modulo> _mods;
+    readonly StackPanel _detalle = new() { Margin = new Thickness(4, 0, 4, 4), Visibility = Visibility.Collapsed };
+    readonly Orbe _orbe = new() { Margin = new Thickness(0, 0, 4, 0) };
+    readonly Dictionary<string, Segmento> _seg = [];
+    readonly Dictionary<string, Pestana> _tab = [];
+    readonly UniformGrid _tabs = new() { Rows = 1 };
+    readonly RotateTransform _giro = new(0, 6, 6);
     readonly Dictionary<string, bool> _hay = new() { ["cpu"] = true, ["ram"] = true, ["gpu"] = false, ["disco"] = true, ["red"] = true, ["bat"] = false };
+
+    readonly Border _aviso;
+    readonly TextBlock _avTitulo, _avDatos, _avIr, _subtitulo, _pieTexto;
+    readonly TextBlock[] _hNombre = new TextBlock[4], _hValor = new TextBlock[4];
+    readonly MiniGrafico _graf = new() { Height = 50, Margin = new Thickness(0, 10, 0, 2), Puntos = 120 };
+    readonly (Grid Fila, TextBlock Nombre, Barra Barra, TextBlock Valor)[] _filas = new (Grid, TextBlock, Barra, TextBlock)[5];
+    readonly Border _piePunto = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+    List<Hallazgo> _hallazgos = [];
 
     public Widget(Contexto c)
     {
@@ -61,24 +166,98 @@ sealed class Widget : Window
         ShowInTaskbar = false; ResizeMode = ResizeMode.NoResize; SizeToContent = SizeToContent.WidthAndHeight;
         FontFamily = Tema.Fuente; UseLayoutRounding = true; ShowActivated = false;
 
-        var m = c.Motor;
-        _cpu = new Modulo("CPU", m.SCpu);
-        _ram = new Modulo("RAM", m.SRam);
-        _gpu = new Modulo("GPU", m.SGpu);
-        _disco = new Modulo("DISCO", m.SLectura);
-        _disco.Mini.Serie2 = m.SEscritura; _disco.Mini.Fijo100 = false; _disco.Mini.MinEscala = 2 * 1048576;
-        _red = new Modulo("RED", m.SBajada);
-        _red.Mini.Serie2 = m.SSubida; _red.Mini.Fijo100 = false; _red.Mini.MinEscala = 100 * 1024;
-        _red.Anillo.SinPista = true; _red.Pie.Visibility = Visibility.Visible;
-        _bat = new Modulo("BATERÍA", null);
-        _mods = new() { ["cpu"] = _cpu, ["ram"] = _ram, ["gpu"] = _gpu, ["disco"] = _disco, ["red"] = _red, ["bat"] = _bat };
-        foreach (var (clave, mod) in _mods)
+        // Barra compacta
+        var barra = new StackPanel { Orientation = Orientation.Horizontal, Height = 42, Margin = new Thickness(5, 5, 7, 5) };
+        _orbe.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => _c.AbrirPanel("Diagnóstico")); };
+        _orbe.ToolTip = "Estado general: ver diagnóstico";
+        barra.Children.Add(_orbe);
+        foreach (var (clave, nombre, ancho) in Mods)
         {
-            _pila.Children.Add(mod);
-            mod.MouseLeftButtonDown += (_, _) => ArrastrarOClic(clave);
+            var s = new Segmento(nombre, ancho);
+            s.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => { if (clave == "bat") _c.AbrirPanel("Resumen"); else Pestana(clave); }); };
+            _seg[clave] = s;
+            barra.Children.Add(s);
         }
+        var flecha = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M2,4 L6,8 L10,4"), Stroke = Tema.Texto, StrokeThickness = 1.8, Width = 12, Height = 12,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, RenderTransform = _giro,
+        };
+        var mas = new Border
+        {
+            Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Tema.Tarjeta, BorderBrush = Tema.Borde, BorderThickness = new Thickness(1),
+            Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand, Child = flecha, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Ampliar o reducir",
+        };
+        mas.MouseEnter += (_, _) => mas.Background = Tema.Pista;
+        mas.MouseLeave += (_, _) => mas.Background = Tema.Tarjeta;
+        mas.MouseLeftButtonDown += (_, e) => { e.Handled = true; Ampliar(!_c.Config.Ampliado); };
+        barra.Children.Add(mas);
 
-        _marco = new Border { CornerRadius = new CornerRadius(17), Padding = new Thickness(5), BorderThickness = new Thickness(1), BorderBrush = Tema.Borde, Child = _pila };
+        // Vista ampliada
+        foreach (var (clave, nombre, _) in Mods)
+        {
+            if (clave == "bat") continue;
+            var p = new Pestana(nombre);
+            p.MouseLeftButtonDown += (_, e) => { e.Handled = true; Pestana(clave); };
+            _tab[clave] = p;
+            _tabs.Children.Add(p);
+        }
+        _avTitulo = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        _avDatos = new TextBlock { FontSize = 12, Foreground = Tema.Texto, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        _avIr = new TextBlock { Text = "Qué hacer ›", FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var avDock = new DockPanel();
+        DockPanel.SetDock(_avIr, Dock.Right); DockPanel.SetDock(_avTitulo, Dock.Left);
+        avDock.Children.Add(_avIr); avDock.Children.Add(_avTitulo); avDock.Children.Add(_avDatos);
+        _aviso = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 0, 0, 11), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Child = avDock };
+        _aviso.MouseLeftButtonDown += (_, e) => { e.Handled = true; _c.AbrirPanel("Diagnóstico"); };
+
+        var hechos = new UniformGrid { Columns = 4 };
+        for (int i = 0; i < 4; i++)
+        {
+            _hNombre[i] = new TextBlock { FontSize = 10.5, Foreground = Tema.Suave };
+            _hValor[i] = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto, TextTrimming = TextTrimming.CharacterEllipsis };
+            var sp = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
+            sp.Children.Add(_hNombre[i]); sp.Children.Add(_hValor[i]);
+            hechos.Children.Add(sp);
+        }
+        _subtitulo = new TextBlock { FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Tema.Suave, Margin = new Thickness(0, 8, 0, 3) };
+        var cont = new StackPanel();
+        cont.Children.Add(_aviso); cont.Children.Add(hechos); cont.Children.Add(_graf); cont.Children.Add(_subtitulo);
+        for (int i = 0; i < _filas.Length; i++)
+        {
+            var g = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
+            var n = new TextBlock { FontSize = 12.5, Foreground = Tema.Texto, TextTrimming = TextTrimming.CharacterEllipsis };
+            var b = new Barra { Height = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            var v = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Tema.Texto, HorizontalAlignment = HorizontalAlignment.Right };
+            Grid.SetColumn(b, 1); Grid.SetColumn(v, 2);
+            g.Children.Add(n); g.Children.Add(b); g.Children.Add(v);
+            _filas[i] = (g, n, b, v);
+            cont.Children.Add(g);
+        }
+        var contenido = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(0, 0, 12, 12), Padding = new Thickness(14, 12, 14, 12), Child = cont };
+
+        _pieTexto = new TextBlock { FontSize = 12, Foreground = Tema.Suave, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        var panel = new Border
+        {
+            Background = Tema.Tarjeta, BorderBrush = Tema.Borde, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 5, 12, 5), Cursor = Cursors.Hand,
+            Child = new TextBlock { Text = "Panel completo", FontSize = 12, Foreground = Tema.Texto },
+        };
+        panel.MouseEnter += (_, _) => panel.Background = Tema.Pista;
+        panel.MouseLeave += (_, _) => panel.Background = Tema.Tarjeta;
+        panel.MouseLeftButtonDown += (_, e) => { e.Handled = true; _c.AbrirPanel(_c.Config.Pestana); };
+        var pie = new DockPanel { Margin = new Thickness(6, 10, 2, 4) };
+        DockPanel.SetDock(panel, Dock.Right); DockPanel.SetDock(_piePunto, Dock.Left);
+        pie.Children.Add(panel); pie.Children.Add(_piePunto); pie.Children.Add(_pieTexto);
+
+        _detalle.Children.Add(_tabs); _detalle.Children.Add(contenido); _detalle.Children.Add(pie);
+
+        var todo = new StackPanel();
+        todo.Children.Add(barra); todo.Children.Add(_detalle);
+        _marco = new Border { BorderThickness = new Thickness(1), BorderBrush = Tema.Borde, Child = todo };
+        _marco.MouseLeftButtonDown += (_, _) => ArrastrarOClic(null);
         Content = _marco;
         ContextMenu = new ContextMenu();
         ContextMenuOpening += (_, _) => LlenarMenu();
@@ -87,7 +266,7 @@ sealed class Widget : Window
         SizeChanged += (_, _) => Encajar();
     }
 
-    /// <summary>Mantiene el widget dentro del monitor en el que está (al cambiar de disposición o de tamaño).</summary>
+    /// <summary>Mantiene el widget dentro del monitor en el que está (al ampliar o cambiar de tamaño).</summary>
     void Encajar()
     {
         if (!IsLoaded) return;
@@ -143,12 +322,26 @@ sealed class Widget : Window
         }
     }
 
-    void ArrastrarOClic(string clave)
+    /// <summary>Si el ratón no se movió, es un clic; si se movió, se arrastró el widget.</summary>
+    void ArrastrarOClic(Action? clic)
     {
         double x = Left, y = Top;
         if (!_c.Config.Bloqueado) { try { DragMove(); } catch { } }
-        if (Math.Abs(Left - x) < 3 && Math.Abs(Top - y) < 3) _c.AbrirPanel(clave);
+        if (Math.Abs(Left - x) < 3 && Math.Abs(Top - y) < 3) clic?.Invoke();
         else { Encajar(); _c.Config.X = Left; _c.Config.Y = Top; _c.Config.Guardar(); }
+    }
+
+    public void Ampliar(bool si)
+    {
+        _c.Config.Ampliado = si;
+        _c.AplicarConfig();
+    }
+
+    public void Pestana(string clave)
+    {
+        if (!_tab.ContainsKey(clave)) return;
+        _c.Config.Pestana = clave; _c.Config.Ampliado = true;
+        _c.AplicarConfig();
     }
 
     public void AplicarConfig()
@@ -156,24 +349,33 @@ sealed class Widget : Window
         var cfg = _c.Config;
         Topmost = cfg.SiempreVisible && !cfg.Anclado;
         if (cfg.Anclado) AlFondo();
-        _pila.Orientation = cfg.Horizontal ? Orientation.Horizontal : Orientation.Vertical;
         var f = Tema.ColorFondo;
         var fondo = new SolidColorBrush(Color.FromArgb((byte)(cfg.Opacidad * 255), f.R, f.G, f.B));
         fondo.Freeze();
         _marco.Background = fondo;
+        _marco.CornerRadius = new CornerRadius(cfg.Ampliado ? 20 : 27);
+        _detalle.Visibility = cfg.Ampliado ? Visibility.Visible : Visibility.Collapsed;
+        _giro.Angle = cfg.Ampliado ? 180 : 0;
         Visibilidad();
+        if (_c.Motor.Ultima is { } s) Actualizar(s);
     }
 
     void Visibilidad()
     {
-        foreach (var (clave, mod) in _mods)
-            mod.Visibility = _hay[clave] && !_c.Config.Ocultos.Contains(clave) ? Visibility.Visible : Visibility.Collapsed;
+        var cfg = _c.Config;
+        bool Ver(string k) => _hay[k] && !cfg.Ocultos.Contains(k);
+        foreach (var (clave, seg) in _seg) seg.Visibility = Ver(clave) ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (clave, p) in _tab) p.Visibility = Ver(clave) ? Visibility.Visible : Visibility.Collapsed;
+        if (!_tab.TryGetValue(cfg.Pestana, out var act) || act.Visibility != Visibility.Visible)
+            cfg.Pestana = _tab.FirstOrDefault(t => t.Value.Visibility == Visibility.Visible).Key ?? "cpu";
+        _tabs.Columns = Math.Max(1, _tab.Values.Count(p => p.Visibility == Visibility.Visible));
     }
 
     public void Actualizar(Instantanea s)
     {
-        if (!IsVisible) return;
         var cfg = _c.Config;
+        _c.Motor.ConProcesosWidget = IsVisible && cfg.Ampliado && cfg.Pestana is "cpu" or "ram";
+        if (!IsVisible) return;
         bool cambio = false;
         void Hay(string k, bool v) { if (_hay[k] != v) { _hay[k] = v; cambio = true; } }
         Hay("gpu", s.Gpu != null);
@@ -182,58 +384,115 @@ sealed class Widget : Window
         Hay("bat", s.Bateria != null);
         if (cambio) Visibilidad();
 
-        // CPU: uso en el anillo; al lado la temperatura si existe y, si no, la frecuencia.
-        var nCpu = Util.Max(Util.NivelDe(s.CpuUso, cfg.CargaAdv, cfg.CargaCrit), Util.NivelDe(s.CpuTemp, cfg.TempAdv, cfg.TempCrit));
-        _cpu.Anillo.Fijar(s.CpuUso, nCpu);
-        _cpu.Dato.Text = s.CpuTemp is double tc ? $"{tc:0} °C" : s.CpuGhz is double ghz ? $"{ghz:0.0} GHz" : "";
-        _cpu.Estado(nCpu); _cpu.Mini.Trazo = Tema.De(nCpu); _cpu.Mini.Refrescar();
+        _hallazgos = _c.Diagnosticar(s);
+        Nivel N(string m) => Reglas.Peor(_hallazgos, m);
+        _orbe.Fijar(Reglas.Peor(_hallazgos));
+        string tab = cfg.Pestana;
+        foreach (var (clave, seg) in _seg) seg.Activo(cfg.Ampliado && clave == tab);
 
-        var nRam = Util.NivelDe(s.RamPorc, 80, 92);
-        _ram.Anillo.Fijar(s.RamTotal > 0 ? s.RamPorc : null, nRam);
-        _ram.Dato.Text = $"{s.RamUsada / 1073741824:0.0} / {s.RamTotal / 1073741824:0.0} GB";
-        _ram.Estado(nRam); _ram.Mini.Trazo = Tema.De(nRam); _ram.Mini.Refrescar();
+        _seg["cpu"].Poner(s.CpuUso is double cu ? $"{cu:0}%" : "–", s.CpuTemp is double ct ? $"{ct:0}°" : "", s.CpuUso, N("cpu"));
+        _seg["ram"].Poner($"{s.RamPorc:0}%", "", s.RamPorc, N("ram"));
+        if (s.Gpu is { } g) _seg["gpu"].Poner(g.Uso is double gu ? $"{gu:0}%" : "–", g.Temp is double gt ? $"{gt:0}°" : "", g.Uso, N("gpu"));
+        if (s.VolumenSistema is { } vs) _seg["disco"].Poner($"{vs.PorcUsado:0}%", "", vs.PorcUsado, N("disco"));
+        double maxRed = Math.Max(100 * 1024, Maximo(_c.Motor.SBajada.Copia()));
+        _seg["red"].Poner("↓ " + (s.RedBajada is double rb ? Util.Velocidad(rb) : "–"), "", 100 * (s.RedBajada ?? 0) / maxRed, Nivel.Normal);
+        if (s.Bateria is int bat) _seg["bat"].Poner($"{bat}%", s.Enchufado == true ? "⚡" : "", bat, N("bat"));
 
-        if (s.Gpu is { } g)
+        if (!cfg.Ampliado) return;
+        _tab["cpu"].Anillo.Fijar(s.CpuUso, N("cpu"), s.CpuUso is double a1 ? $"{a1:0}%" : "–");
+        _tab["ram"].Anillo.Fijar(s.RamPorc, N("ram"), $"{s.RamPorc:0}%");
+        _tab["gpu"].Anillo.Fijar(s.Gpu?.Uso, N("gpu"), s.Gpu?.Uso is double a2 ? $"{a2:0}%" : "–");
+        _tab["disco"].Anillo.Fijar(s.VolumenSistema?.PorcUsado, N("disco"), s.VolumenSistema is { } a3 ? $"{a3.PorcUsado:0}%" : "–");
+        _tab["red"].Anillo.Fijar(100 * (s.RedBajada ?? 0) / maxRed, Nivel.Normal, "⇅");
+        foreach (var (clave, p) in _tab) p.Activa(clave == tab, N(clave));
+        Detalle(s, tab, N(tab));
+
+        var peor = Reglas.Peor(_hallazgos);
+        _piePunto.Background = Tema.De(peor);
+        _pieTexto.Text = _hallazgos.Count == 0 ? "Todo en orden"
+            : $"{_hallazgos.Count} {(_hallazgos.Count == 1 ? "aviso" : "avisos")} · {_hallazgos[0].Corto}";
+    }
+
+    static double Maximo(double[] d) { double m = 0; foreach (var v in d) if (!double.IsNaN(v) && v > m) m = v; return m; }
+
+    void Detalle(Instantanea s, string tab, Nivel n)
+    {
+        var m = _c.Motor;
+        const double GiB = 1073741824;
+        (string, string?)[] hechos;
+        var filas = new List<(string Nombre, double Porc, string Valor)>();
+        _graf.Serie2 = null; _graf.Fijo100 = true; _graf.Trazo = Tema.De(n);
+        switch (tab)
         {
-            var nGpu = Util.Max(Util.NivelDe(g.Uso, cfg.CargaAdv + 15, 101), Util.NivelDe(g.Temp, cfg.TempAdv, cfg.TempCrit));
-            _gpu.Anillo.Fijar(g.Uso, nGpu);
-            string fps = s.Fps is { PantallaCompleta: true } f ? $"{f.Fps:0} FPS" : "";
-            _gpu.Dato.Text = (fps.Length > 0 && g.Temp != null ? fps + " · " : fps) + (g.Temp is double tg ? $"{tg:0} °C" : "");
-            _gpu.Estado(nGpu); _gpu.Mini.Trazo = Tema.De(nGpu); _gpu.Mini.Refrescar();
-            bool vram = g is { VramTotal: > 0, VramUsada: not null };
-            _gpu.Barra.Visibility = _gpu.Pie.Visibility = vram ? Visibility.Visible : Visibility.Collapsed;
-            if (vram)
-            {
-                double pv = 100 * g.VramUsada!.Value / g.VramTotal!.Value;
-                _gpu.Barra.Fijar(pv, Util.NivelDe(pv, 85, 95));
-                _gpu.Pie.Text = $"VRAM {g.VramUsada / 1073741824:0.0} / {g.VramTotal / 1073741824:0.0} GB";
-            }
+            case "ram":
+                hechos = [("En uso", Util.Tam(s.RamUsada)), ("Disponible", Util.Tam(s.RamTotal - s.RamUsada)),
+                    ("En caché", s.RamCache is double ca ? Util.Tam(ca) : null), ("Comprometida", s.RamComprometida is double co ? Util.Tam(co) : null)];
+                _graf.Serie = m.SRam; _subtitulo.Text = "PROCESOS CON MÁS MEMORIA";
+                double mr = s.TopRam.Count > 0 ? s.TopRam[0].Ram : 1;
+                foreach (var p in s.TopRam.Take(4)) filas.Add((p.Nombre, 100.0 * p.Ram / mr, Util.Tam(p.Ram)));
+                if (filas.Count == 0) filas.Add(("Calculando…", 0, ""));
+                break;
+            case "gpu":
+                var g = s.Gpu;
+                hechos = [("Temperatura", g?.Temp is double t ? $"{t:0} °C" : null),
+                    ("VRAM", g is { VramUsada: double vu, VramTotal: double vt } ? $"{vu / GiB:0.0} / {vt / GiB:0.0} GB" : null),
+                    ("Consumo", g?.Vatios is double w ? $"{w:0} W" : null), ("FPS", s.Fps is { } f ? $"{f.Fps:0}" : null)];
+                _graf.Serie = m.SGpu; _subtitulo.Text = "USO POR MOTOR";
+                foreach (var mo in (g?.Motores ?? []).Take(4)) filas.Add((mo.Key, mo.Value, $"{mo.Value:0} %"));
+                if (filas.Count == 0) filas.Add(("En reposo", 0, ""));
+                break;
+            case "disco":
+                var d = s.DiscoSistema;
+                hechos = [($"Libre en {s.VolumenSistema?.Letra}", s.VolumenSistema is { } v ? Util.Tam(v.Libre) : null), ("Temperatura", d?.Temp is double td ? $"{td:0} °C" : null),
+                    ("Lectura", d?.Lectura is double le ? Util.Velocidad(le) : null), ("Escritura", d?.Escritura is double es ? Util.Velocidad(es) : null)];
+                _graf.Serie = m.SLectura; _graf.Serie2 = m.SEscritura; _graf.Fijo100 = false; _graf.MinEscala = 2 * 1048576; _graf.Trazo = Tema.Cian;
+                _subtitulo.Text = "UNIDADES";
+                foreach (var vol in s.Discos.SelectMany(x => x.Volumenes).OrderBy(x => x.Letra).Take(5))
+                    filas.Add(($"{vol.Letra} {vol.Etiqueta}".Trim(), vol.PorcUsado, $"{vol.PorcUsado:0} %"));
+                break;
+            case "red":
+                hechos = [("Descarga", s.RedBajada is double b ? Util.Velocidad(b) : null), ("Subida", s.RedSubida is double su ? Util.Velocidad(su) : null),
+                    ("Enlace", s.RedEnlaceMbps is long e ? (e >= 1000 ? $"{e / 1000.0:0.#} Gb/s" : $"{e} Mb/s") : null), ("IP local", s.RedIp)];
+                _graf.Serie = m.SBajada; _graf.Serie2 = m.SSubida; _graf.Fijo100 = false; _graf.MinEscala = 100 * 1024; _graf.Trazo = Tema.Cian;
+                _subtitulo.Text = "ESTA SESIÓN";
+                double ms = Math.Max(1, Math.Max(s.RedSesionBajada, s.RedSesionSubida));
+                filas.Add(("Recibido", 100 * s.RedSesionBajada / ms, Util.Tam(s.RedSesionBajada)));
+                filas.Add(("Enviado", 100 * s.RedSesionSubida / ms, Util.Tam(s.RedSesionSubida)));
+                break;
+            default:
+                var ven = s.Ventiladores.FirstOrDefault(x => x.Rpm > 0);
+                hechos = [("Temperatura", s.CpuTemp is double tc ? $"{tc:0} °C" : null), ("Consumo", s.CpuVatios is double wc ? $"{wc:0} W" : null),
+                    ("Frecuencia", s.CpuGhz is double gh ? $"{gh:0.0} GHz" : null), ("Ventilador", ven != null ? $"{ven.Rpm:0} rpm" : null)];
+                _graf.Serie = m.SCpu; _subtitulo.Text = "PROCESOS CON MÁS CPU";
+                double mc = Math.Max(1, s.TopCpu.Count > 0 ? s.TopCpu[0].Cpu : 1);
+                foreach (var p in s.TopCpu.Take(4)) filas.Add((p.Nombre, 100 * p.Cpu / mc, $"{p.Cpu:0.0} %"));
+                if (filas.Count == 0) filas.Add(("Calculando…", 0, ""));
+                break;
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            _hNombre[i].Text = hechos[i].Item1;
+            _hValor[i].Text = hechos[i].Item2 ?? "—";
+            _hValor[i].Foreground = hechos[i].Item2 == null ? Tema.Suave : Tema.Texto;
+        }
+        _graf.Refrescar();
+        for (int i = 0; i < _filas.Length; i++)
+        {
+            var f = _filas[i];
+            f.Fila.Visibility = i < filas.Count ? Visibility.Visible : Visibility.Collapsed;
+            if (i >= filas.Count) continue;
+            f.Nombre.Text = filas[i].Nombre; f.Valor.Text = filas[i].Valor;
+            f.Barra.Fijar(filas[i].Porc, Nivel.Normal);
+            f.Barra.Visibility = filas[i].Valor.Length > 0 ? Visibility.Visible : Visibility.Hidden;
         }
 
-        if (s.VolumenSistema is { } v)
-        {
-            var nDis = Util.Max(Util.NivelBajo(v.PorcLibre, cfg.DiscoLibreAdv, cfg.DiscoLibreCrit),
-                Util.NivelDe(s.DiscoSistema?.Temp, cfg.DiscoTempAdv, cfg.DiscoTempCrit));
-            _disco.Anillo.Fijar(v.PorcUsado, nDis);
-            _disco.Titulo.Text = "DISCO " + v.Letra;
-            _disco.Dato.Text = Util.Tam(v.Libre) + " libres";
-            if (nDis != Nivel.Normal) _disco.Titulo.Text += "  ▲";
-            _disco.Titulo.Foreground = nDis == Nivel.Normal ? Tema.Suave : Tema.De(nDis);
-            _disco.Mini.Refrescar();
-        }
-
-        _red.Anillo.Fijar(null, Nivel.Normal, "⇅");
-        _red.Dato.Text = "↓ " + (s.RedBajada is double rb ? Util.Velocidad(rb) : "–");
-        _red.Pie.Text = "↑ " + (s.RedSubida is double rs ? Util.Velocidad(rs) : "–");
-        _red.Mini.Refrescar();
-
-        if (s.Bateria is int b)
-        {
-            var nBat = s.Enchufado == true ? Nivel.Normal : Util.NivelBajo(b, 20, 10);
-            _bat.Anillo.Fijar(b, nBat);
-            _bat.Dato.Text = s.Enchufado == true ? "Enchufado" : "Con batería";
-            _bat.Estado(nBat);
-        }
+        var x1 = _hallazgos.FirstOrDefault(h => h.Modulo == tab || (tab == "disco" && h.Modulo == "disco2"));
+        _aviso.Visibility = x1 != null ? Visibility.Visible : Visibility.Collapsed;
+        if (x1 == null) return;
+        var col = Tema.De(x1.Nivel);
+        _aviso.Background = Tema.Alfa(col, 34); _aviso.BorderBrush = Tema.Alfa(col, 100);
+        _avTitulo.Text = "▲ " + x1.Corto; _avTitulo.Foreground = col; _avIr.Foreground = col;
+        _avDatos.Text = string.Join(" · ", x1.Datos.Take(2));
     }
 
     void LlenarMenu()
@@ -247,11 +506,12 @@ sealed class Widget : Window
             i.Click += (_, _) => accion();
             return i;
         }
+        menu.Items.Add(Item(cfg.Ampliado ? "Reducir" : "Ampliar", () => Ampliar(!cfg.Ampliado)));
         menu.Items.Add(Item("Abrir panel", () => _c.AbrirPanel("Resumen")));
+        menu.Items.Add(Item("Diagnóstico", () => _c.AbrirPanel("Diagnóstico")));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Siempre visible", () => { cfg.SiempreVisible = !cfg.SiempreVisible; if (cfg.SiempreVisible) cfg.Anclado = false; _c.AplicarConfig(); }, cfg.SiempreVisible));
         menu.Items.Add(Item("Anclar al escritorio", () => { cfg.Anclado = !cfg.Anclado; if (cfg.Anclado) cfg.SiempreVisible = false; _c.AplicarConfig(); }, cfg.Anclado));
-        menu.Items.Add(Item("Disposición horizontal", () => { cfg.Horizontal = !cfg.Horizontal; _c.AplicarConfig(); }, cfg.Horizontal));
         menu.Items.Add(Item("Bloquear posición", () => { cfg.Bloqueado = !cfg.Bloqueado; _c.AplicarConfig(); }, cfg.Bloqueado));
         var op = new MenuItem { Header = "Opacidad" };
         foreach (int p in new[] { 100, 90, 75, 60, 45 })

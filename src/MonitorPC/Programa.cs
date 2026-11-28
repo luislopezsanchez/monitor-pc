@@ -68,11 +68,20 @@ sealed class Contexto
     /// <summary>Abre el panel en una sección. Acepta el nombre de la sección o la clave de un módulo del widget.</summary>
     public void AbrirPanel(string seccion)
     {
-        seccion = seccion switch { "cpu" => "CPU", "ram" => "Memoria", "gpu" => "GPU", "disco" => "Almacenamiento", "red" => "Red", "bat" => "Resumen", _ => seccion };
+        seccion = seccion switch { "cpu" => "CPU", "ram" => "Memoria", "gpu" => "GPU", "disco" => "Almacenamiento", "red" => "Red", "bat" => "Resumen", "diag" => "Diagnóstico", _ => seccion };
         if (Panel == null) { Panel = new PanelVentana(this); Panel.Show(); }
         if (Panel.WindowState == WindowState.Minimized) Panel.WindowState = WindowState.Normal;
         Panel.Ir(seccion);
         Panel.Activate();
+    }
+
+    /// <summary>Diagnóstico de una muestra. La temperatura de CPU se promedia 10 s para no avisar por un pico.</summary>
+    public List<Hallazgo> Diagnosticar(Instantanea s)
+    {
+        var t = Motor.STempCpu.Copia();
+        double suma = 0; int n = 0;
+        for (int i = Math.Max(0, t.Length - 10); i < t.Length; i++) if (!double.IsNaN(t[i])) { suma += t[i]; n++; }
+        return Reglas.Evaluar(s, Config, n > 0 ? suma / n : null);
     }
 
     public void AplicarConfig()
@@ -193,10 +202,12 @@ static class Programa
                 Foto(ctx.Panel!, Path.Combine(dir, $"panel-{s}.png"));
             }
             ctx.Panel!.Close();
-            ctx.Config.Horizontal = true;
-            ctx.AplicarConfig();
-            await Task.Delay(1500);
-            Foto(ctx.Widget, Path.Combine(dir, "widget-horizontal.png"));
+            foreach (var k in new[] { "cpu", "ram", "gpu", "disco", "red" })
+            {
+                ctx.Widget.Pestana(k);
+                await Task.Delay(k is "cpu" or "ram" ? 4500 : 1500);
+                Foto(ctx.Widget, Path.Combine(dir, $"widget-{k}.png"));
+            }
         }
         catch (Exception e) { Registrar(e); }
         ctx.Salir();

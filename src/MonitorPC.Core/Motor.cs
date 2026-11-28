@@ -19,6 +19,8 @@ public sealed class Motor : IDisposable
     public Equipo Equipo { get; private set; } = new("", Environment.ProcessorCount, 0, "", false);
     /// <summary>La lista de procesos solo se calcula cuando alguien la está mirando.</summary>
     public volatile bool ConProcesos;
+    /// <summary>Lo mismo, pedido por la vista ampliada del widget.</summary>
+    public volatile bool ConProcesosWidget;
     /// <summary>Interruptores de diagnóstico para medir el coste de cada fuente.</summary>
     public bool UsarSensores = true, UsarContadoresGpu = true, UsarFps = true;
 
@@ -130,7 +132,7 @@ public sealed class Motor : IDisposable
         if (n % 30 == 0) { Seguro(Topologia); Seguro(ElegirRed); }
         if (n % 3 == 0) Seguro(_sens.Rapido); // la fuente más cara del motor: cada 3 s
         if (_admin && _sens.HayDiscos && n % 300 == 2) Seguro(_sens.LeerDiscos);
-        if (ConProcesos) { if (n % 2 == 0) Seguro(Procesos); }
+        if (ConProcesos || ConProcesosWidget) { if (n % 2 == 0) Seguro(Procesos); }
         else if (_prevCpu.Count > 0) { _prevCpu.Clear(); _topCpu = []; _topRam = []; }
 
         // CPU

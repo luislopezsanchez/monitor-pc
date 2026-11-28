@@ -48,6 +48,13 @@ Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en 
 - Anclado al escritorio: la ventana se fuerza al fondo del orden (WM_WINDOWPOSCHANGING). Comprobado.
   «Mostrar escritorio» (Win+D) lo oculta, igual que a cualquier ventana.
 
+## Widget y diagnóstico (0.3.0, 28/11/2026)
+- Widget: barra horizontal compacta (estado general + CPU, RAM, GPU, Disco, Red) y vista ampliada con pestañas.
+  Diseño acordado con el propietario sobre la maqueta `maqueta\index.html` (vista previa `monitor-maqueta`, puerto 5195).
+- `Reglas.cs`: diagnóstico que cruza datos (p. ej. CPU caliente con poco consumo = refrigeración). Lo usan el widget y la
+  sección Diagnóstico del panel. La temperatura de CPU se promedia 10 s.
+- El diseño se itera primero en la maqueta y luego se lleva al programa. El panel aún tiene el estilo antiguo.
+
 ## Pendiente
 - Firma del ejecutable y del MSI: hace falta un certificado de firma de código (no hay).
 - Nivel 3 leído con el diagnóstico (docs\diagnostico-con-controlador.md); falta verlo dentro de la app como administrador.

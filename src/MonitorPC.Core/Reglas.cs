@@ -1,0 +1,90 @@
+namespace MonitorPC.Core;
+
+/// <summary>Un problema detectado, explicado para alguien que no es técnico: qué pasa, con qué datos y qué hacer.</summary>
+public sealed record Hallazgo(Nivel Nivel, string Modulo, string Titulo, string Corto, string Que,
+    IReadOnlyList<string> Datos, IReadOnlyList<string> Hacer);
+
+/// <summary>Diagnóstico: cruza las lecturas para dar una causa probable, no solo un número.</summary>
+public static class Reglas
+{
+    /// <param name="tempCpuMedia">Media de los últimos segundos: evita avisar por un pico de un instante.</param>
+    public static List<Hallazgo> Evaluar(Instantanea s, Config cfg, double? tempCpuMedia)
+    {
+        var h = new List<Hallazgo>();
+
+        // CPU: la temperatura se juzga junto con el consumo. Caliente con poco consumo = no disipa bien.
+        if ((tempCpuMedia ?? s.CpuTemp) is double t && t >= cfg.TempAdv)
+        {
+            var n = t >= cfg.TempCrit ? Nivel.Critico : Nivel.Advertencia;
+            var datos = new List<string> { $"{t:0} °C" };
+            if (s.CpuVatios is double w) datos.Add($"{w:0} W");
+            if (s.Ventiladores.FirstOrDefault(v => v.Rpm > 0) is { } ven) datos.Add($"Ventilador {ven.Rpm:0} rpm");
+            if (s.CpuUso is double u) datos.Add($"Uso {u:0} %");
+            bool pocoConsumo = s.CpuVatios is double w2 ? w2 < 90 : s.CpuUso is < 60;
+            if (pocoConsumo)
+                h.Add(new(n, "cpu", "Refrigeración de la CPU insuficiente", "Refrigeración insuficiente",
+                    $"El procesador está a {t:0} °C" + (s.CpuVatios is double w3 ? $" consumiendo solo {w3:0} W" : " con poca carga") +
+                    ". Con ese esfuerzo, un equipo sano ronda los 45–60 °C. Cerca de 100 °C el procesador se frena solo y el equipo va más lento.",
+                    datos, ["Limpia el polvo del disipador y del ventilador.", "Comprueba que el disipador está bien sujeto a la placa.",
+                        "Si tiene más de 3 o 4 años, cambia la pasta térmica."]));
+            else
+                h.Add(new(n, "cpu", "La CPU está muy caliente bajo carga", "CPU muy caliente",
+                    $"El procesador está a {t:0} °C mientras trabaja a fondo. Si se mantiene, se frenará solo para protegerse.",
+                    datos, ["Mira qué proceso consume más CPU y ciérralo si no lo necesitas.", "Mejora la ventilación de la caja.",
+                        "Si pasa a menudo, el disipador se queda corto para este procesador."]));
+        }
+
+        if (s.Gpu is { Temp: double tg } g && tg >= 85)
+            h.Add(new(tg >= 92 ? Nivel.Critico : Nivel.Advertencia, "gpu", "La tarjeta gráfica está muy caliente", "GPU muy caliente",
+                $"La gráfica está a {tg:0} °C. Por encima de 90 °C baja su rendimiento para protegerse.",
+                [$"{tg:0} °C", .. g.VentiladorRpm is double r ? new[] { $"Ventilador {r:0} rpm" } : []],
+                ["Limpia el polvo de la gráfica.", "Comprueba que sus ventiladores giran.", "Mejora la entrada de aire de la caja."]));
+
+        if (s.Gpu is { VramUsada: double vu, VramTotal: double vt } && vt > 0 && vu / vt >= 0.95)
+            h.Add(new(Nivel.Advertencia, "gpu", "Memoria de la gráfica casi llena", "VRAM casi llena",
+                $"Se usa el {100 * vu / vt:0} % de la memoria de la gráfica. Al llenarse, juegos y programas dan tirones.",
+                [$"{Util.Tam(vu)} de {Util.Tam(vt)}"], ["Baja la calidad de texturas o la resolución.", "Cierra otros programas que usen la gráfica."]));
+
+        if (s.RamTotal > 0 && s.RamPorc >= 90)
+        {
+            var top = s.TopRam.FirstOrDefault();
+            h.Add(new(s.RamPorc >= 95 ? Nivel.Critico : Nivel.Advertencia, "ram", "Queda poca memoria libre", "Memoria casi llena",
+                $"Hay un {s.RamPorc:0} % de memoria en uso. Cuando se llena, Windows usa el disco como memoria y todo va lento.",
+                [$"{Util.Tam(s.RamUsada)} de {Util.Tam(s.RamTotal)}", .. top != null ? new[] { $"{top.Nombre}: {Util.Tam(top.Ram)}" } : []],
+                ["Cierra los programas o pestañas que no uses.", "Si es habitual, conviene ampliar la memoria."]));
+        }
+
+        if (s.VolumenSistema is { } v && v.PorcLibre < cfg.DiscoLibreAdv)
+            h.Add(new(v.PorcLibre < cfg.DiscoLibreCrit ? Nivel.Critico : Nivel.Advertencia, "disco", "El disco del sistema se está llenando", "Poco espacio libre",
+                $"Quedan {Util.Tam(v.Libre)} en {v.Letra}. Con tan poco espacio Windows no puede actualizarse bien y el disco rinde menos.",
+                [$"{Util.Tam(v.Libre)} libres", $"{v.PorcUsado:0} % usado"],
+                ["Abre «Liberar espacio» en la configuración de Windows.", "Mueve descargas, vídeos o juegos a otro disco."]));
+
+        foreach (var d in s.Discos)
+        {
+            string mod = d.EsSistema ? "disco" : "disco2";
+            if (d.Temp is double td && td >= cfg.DiscoTempAdv)
+                h.Add(new(td >= cfg.DiscoTempCrit ? Nivel.Critico : Nivel.Advertencia, mod, $"Disco caliente: {d.Nombre}", "Disco caliente",
+                    $"El disco marca {td:0} °C. A partir de unos 70 °C reduce su velocidad para protegerse y se desgasta antes.",
+                    [$"{td:0} °C", d.Bus], ["Mejora el flujo de aire de la caja.", "En discos M.2, valora ponerle un disipador."]));
+            if (d.Vida is double vida && vida <= 10)
+                h.Add(new(vida <= 3 ? Nivel.Critico : Nivel.Advertencia, mod, $"Disco desgastado: {d.Nombre}", "Disco desgastado",
+                    $"Al disco le queda un {vida:0} % de vida útil estimada. Puede fallar sin avisar.",
+                    [$"Vida restante {vida:0} %"], ["Haz ya una copia de seguridad de lo importante.", "Planifica sustituir el disco."]));
+        }
+
+        if (s.Bateria is int b && s.Enchufado == false && b <= 15)
+            h.Add(new(b <= 7 ? Nivel.Critico : Nivel.Advertencia, "bat", "Batería baja", "Batería baja",
+                $"Queda un {b} % de batería y el equipo no está enchufado.", [$"{b} %"], ["Conecta el cargador."]));
+
+        h.Sort((x, y) => y.Nivel.CompareTo(x.Nivel));
+        return h;
+    }
+
+    public static Nivel Peor(IEnumerable<Hallazgo> h, string? modulo = null)
+    {
+        var n = Nivel.Normal;
+        foreach (var x in h) if ((modulo == null || x.Modulo == modulo) && x.Nivel > n) n = x.Nivel;
+        return n;
+    }
+}

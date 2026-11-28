@@ -131,7 +131,8 @@ public sealed class Fps : IDisposable
         var h = GetForegroundWindow();
         GetWindowThreadProcessId(h, out int frente);
         bool Vale(int pid) => pid != _yo && pid > 4 && Nombre(pid) is string n
-            && !n.Equals("dwm", StringComparison.OrdinalIgnoreCase) && !n.Equals("MonitorPC", StringComparison.OrdinalIgnoreCase);
+            && !n.Equals("dwm", StringComparison.OrdinalIgnoreCase) && !n.Equals("MonitorPC", StringComparison.OrdinalIgnoreCase)
+            && !n.Contains("overlay", StringComparison.OrdinalIgnoreCase); // superposiciones (NVIDIA, Steam…): no son la aplicación
 
         if (api.TryGetValue(frente, out int cf) && cf / seg >= 1 && Vale(frente))
             return new(cf / seg, frente, Nombre(frente)!, Completa(h));

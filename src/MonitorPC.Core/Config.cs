@@ -12,6 +12,9 @@ public sealed class Config
     /// <summary>Pegado al escritorio: siempre detrás de las demás ventanas.</summary>
     public bool Anclado { get; set; }
     public bool Horizontal { get; set; }
+    /// <summary>Widget ampliado (con el detalle) o solo la barra.</summary>
+    public bool Ampliado { get; set; }
+    public string Pestana { get; set; } = "cpu";
     public bool Bloqueado { get; set; }
     public bool Historial { get; set; } = true;
     public bool Avisos { get; set; } = true;
