@@ -45,6 +45,17 @@ public class PruebasReglas
     }
 
     [Fact]
+    public void TorvixParadoEsUnAvisoPeroNoInstaladoNo()
+    {
+        var parado = new Instantanea { RamTotal = 32e9, RamUsada = 14e9, Torvix = new(EstadoTorvix.Parado, "0.1.88", null, null) };
+        Assert.Equal(Nivel.Critico, Reglas.Peor(Reglas.Evaluar(parado, new Config(), null), "tv"));
+        var sin = new Instantanea { RamTotal = 32e9, RamUsada = 14e9 };
+        Assert.Empty(Reglas.Evaluar(sin, new Config(), null));
+        var activo = new Instantanea { RamTotal = 32e9, RamUsada = 14e9, Torvix = new(EstadoTorvix.Activo, "0.1.88", null, null) };
+        Assert.Empty(Reglas.Evaluar(activo, new Config(), null));
+    }
+
+    [Fact]
     public void DiscoCasiLlenoYMemoriaLlena()
     {
         var s = new Instantanea

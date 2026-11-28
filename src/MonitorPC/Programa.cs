@@ -166,6 +166,7 @@ static class Programa
             if (salir != null)
                 ThreadPool.RegisterWaitForSingleObject(salir, (_, _) => app.Dispatcher.BeginInvoke(ctx.Salir), null, -1, true);
             Limpia = args.Contains("--limpia");
+            TorvixLocal.Simulado = args.Contains("--sin-torvix");
             if (dirCaptura != null) _ = Limpia ? CapturarLimpia(ctx, dirCaptura) : Capturar(ctx, dirCaptura);
             else if (args.Contains("--panel")) ctx.AbrirPanel("Historial");
             app.Run();
@@ -254,6 +255,9 @@ static class Programa
             for (int i = 0; i < 40 && ctx.Motor.Ultima == null; i++) await Task.Delay(500);
             await Task.Delay(3000);
 
+            // Con --sin-torvix solo se fotografía el aspecto sin Torvix; el resto ya está hecho en otra pasada.
+            if (TorvixLocal.Simulado) { await CapturarSinTorvix(ctx, dir); return; }
+
             // Ventana de historial y ajustes (opaca): se pone por encima de todo para que nada la tape.
             foreach (var s in PanelVentana.Secciones)
             {
@@ -285,12 +289,39 @@ static class Programa
                 await Task.Delay(k is "cpu" or "ram" ? 4500 : 2000);
                 Foto(w, Path.Combine(dir, $"{k}.png"), 20);
             }
+            w.Pestana("tv");
+            await Task.Delay(1500);
+            w.Topmost = false; w.Topmost = true; // el widget cambió de tamaño: se vuelve a poner por encima del fondo
+            await Task.Delay(700);
+            Foto(w, Path.Combine(dir, "torvix.png"), 20);
             w.Diagnostico();
             await Task.Delay(1800);
             Foto(w, Path.Combine(dir, "diagnostico.png"), 20);
             fondo.Close();
         }
         catch (Exception e) { Registrar(e); }
+        ctx.Salir();
+    }
+
+    static async Task CapturarSinTorvix(Contexto ctx, string dir)
+    {
+        var w = ctx.Widget;
+        var fondo = new Window
+        {
+            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Topmost = true,
+            Left = Math.Max(0, w.Left - 60), Top = Math.Max(0, w.Top - 60), Width = w.ActualWidth + 120, Height = 760,
+            Background = new RadialGradientBrush(Color.FromRgb(0x1D, 0x2B, 0x31), Color.FromRgb(0x0B, 0x0E, 0x12)) { Center = new Point(0.3, 0.1), GradientOrigin = new Point(0.3, 0.1), RadiusX = 1.1, RadiusY = 0.9 },
+        };
+        fondo.Show();
+        w.Topmost = false; w.Topmost = true;
+        await Task.Delay(2500);
+        w.Ampliar(false);
+        await Task.Delay(1500);
+        Foto(w, Path.Combine(dir, "sin-torvix-barra.png"), 20);
+        w.Pestana("tv");
+        await Task.Delay(1500);
+        Foto(w, Path.Combine(dir, "sin-torvix.png"), 20);
+        fondo.Close();
         ctx.Salir();
     }
 

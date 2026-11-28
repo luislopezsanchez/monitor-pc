@@ -27,20 +27,14 @@ Hecho por **Luis López Sánchez**. Licencia MIT.
 
 ### La barra (lo que ves siempre)
 
-```
- ┌────┐  CPU  │ RAM  │ GPU   │ DISCO │ RED        ⌄
- │ 52°│  34%  │ 59%  │ 3% 46°│ 89%   │ ↓ 13 KB/s
- └────┘  ▔▔▔▔    ▔▔▔▔    ▔▔▔▔     ▔▔▔▔    ▔▔▔▔
-```
-
 | Elemento | Qué es | Al hacer clic |
 | :--- | :--- | :--- |
-| **Círculo de la izquierda** | Temperatura de la CPU. El anillo se llena con los grados; su borde toma el color del estado general (gris: bien, ámbar: aviso, rojo y latiendo: crítico). | Abre el **Diagnóstico** |
-| **CPU / RAM / GPU / DISCO / RED** | Uso actual de cada recurso, con una línea fina animada debajo. En CPU el color avisa de carga o temperatura alta. La GPU añade su temperatura; el disco es el uso del disco del sistema; la red es la velocidad de descarga. | Despliega esa pestaña |
+| **Escudo de la izquierda** | El estado de [Torvix](#el-escudo-de-torvix) en este equipo. | Abre la pestaña de **Torvix** |
+| **CPU / RAM / GPU / DISCO / RED** | Uso actual de cada recurso, con una línea fina animada debajo. En CPU y GPU, junto al uso va la temperatura (en ámbar o rojo si es alta); el disco es el uso del disco del sistema; la red es la velocidad de descarga. | Despliega esa pestaña |
 | **⌄** (botón de la derecha) | Despliega o recoge el detalle. | — |
 | **BATERÍA** | Solo aparece en portátiles. | — |
 
-En la imagen de arriba la CPU está caliente: el círculo y la franja inferior lo avisan.
+En la imagen de arriba la CPU está caliente: su valor se pone en ámbar y la franja inferior lo avisa.
 
 Puedes **arrastrar** el widget desde cualquier punto. Se queda dentro de la pantalla en la que lo sueltas y recuerda su posición.
 
@@ -98,7 +92,7 @@ componente, cuatro datos clave, un gráfico de los últimos 2 minutos y una list
 
 ### Diagnóstico
 
-Se abre dentro del widget con **el círculo de temperatura, la franja de aviso o «Diagnóstico»** del menú del botón derecho.
+Se abre dentro del widget con **la franja de aviso, «Diagnóstico» del menú del botón derecho o un clic en el icono de la bandeja**.
 Cuando hay problemas, cada uno muestra:
 
 1. **Qué pasa**, en lenguaje llano.
@@ -122,9 +116,37 @@ Lo que detecta ahora mismo:
 | Disco caliente | A partir de 65 °C |
 | Disco desgastado | Vida útil de 10 % o menos |
 | Batería baja | 15 % o menos sin cargador |
+| Torvix parado | Torvix está instalado pero su servicio no está en marcha |
 
 La temperatura de la CPU se promedia 10 segundos para no avisar por un pico. Además, Windows muestra una notificación
 cuando un problema se mantiene (se puede desactivar en Ajustes).
+
+### El escudo de Torvix
+
+El círculo de la izquierda es del antivirus [Torvix](https://torvix.innovanet.uy), del mismo autor. Es una sección **opcional**:
+el widget funciona igual sin él y se puede ocultar (ver más abajo).
+
+**Si Torvix está instalado**, el escudo muestra su estado y un clic abre su pestaña con la protección (activa o parada),
+la versión, el servicio y la fecha de las últimas firmas, además de un botón **Abrir Torvix**. Si la protección se
+detiene, el escudo se pone rojo y late, y aparece un aviso en la franja y en el diagnóstico.
+
+![Pestaña de Torvix con Torvix instalado](docs/img/torvix.png)
+
+**Si no está instalado**, el escudo es un hueco con contorno discontinuo y un «+» que respira despacio. Un clic abre una
+tarjeta que explica qué aporta Torvix y el botón **Descargar Torvix** (abre la web en tu navegador).
+
+<table>
+<tr>
+<td><img src="docs/img/sin-torvix-barra.png" alt="Barra sin Torvix instalado" width="330"></td>
+<td><img src="docs/img/sin-torvix.png" alt="Tarjeta para instalar Torvix" width="330"></td>
+</tr>
+</table>
+
+**Ocultar el hueco:** pulsa «Ocultar este hueco» en la tarjeta. Para volver a mostrarlo: Ajustes → Módulos del widget →
+«Mostrar el hueco de Torvix mientras no esté instalado». Si Torvix está instalado, el escudo siempre se muestra.
+
+**Privacidad:** el widget detecta Torvix leyendo el equipo (el registro de instalación, el servicio y su archivo de
+estado). No contacta con ningún servidor; solo abre la web si pulsas «Descargar Torvix».
 
 ### Menú del botón derecho
 
@@ -134,6 +156,7 @@ Clic derecho sobre el widget:
 | :--- | :--- |
 | Ampliar / Reducir | Despliega o recoge el detalle |
 | Diagnóstico | Abre el diagnóstico |
+| Torvix | Abre la pestaña de Torvix |
 | Historial… | Abre la ventana de historial y ajustes |
 | Siempre visible | Por encima de todas las ventanas |
 | Anclar al escritorio | Siempre **detrás** de las demás ventanas, pegado al escritorio (incompatible con la anterior) |
@@ -157,7 +180,7 @@ derecho o desde la bandeja.
 - **Historial:** gráficos de CPU y memoria, GPU y temperaturas de **1 hora, 24 horas, 7 días o 30 días**. Se guarda un punto por minuto.
 - **Ajustes:**
   - Siempre visible, anclado, widget ampliado, bloquear posición y opacidad del fondo.
-  - Qué módulos se muestran en la barra (CPU, memoria, GPU, disco, red, batería).
+  - Qué módulos se muestran en la barra (CPU, memoria, GPU, disco, red, batería) y si se muestra el hueco de Torvix.
   - Avisos de Windows y umbrales de carga y temperatura.
   - **Iniciar con Windows** y guardar o no el historial.
   - Estado de los sensores y el botón **Reiniciar como administrador**.
@@ -200,7 +223,7 @@ Nada sale de tu equipo.
 
 ## Preguntas frecuentes
 
-- **El círculo muestra «–».** No se puede leer la temperatura de la CPU: el programa corre sin administrador o falta el controlador. La franja de aviso lo indica.
+- **La CPU no muestra temperatura.** No se puede leer: el programa corre sin administrador o falta el controlador. La franja de aviso lo indica.
 - **Aparece un aviso de refrigeración y mi PC va bien.** La regla es «mucho calor con poco consumo». Si tu procesador está a
   más de 85 °C con carga baja, suele ser polvo en el disipador o la pasta térmica seca.
 - **No me deja cerrar un programa.** Los procesos de Windows y el propio monitor están protegidos a propósito.
@@ -225,6 +248,7 @@ powershell -File instalador\compilar.ps1              # publica y genera publica
 | :--- | :--- |
 | `--captura <carpeta>` | Fotografía el widget en cada pestaña y sale |
 | `--captura <carpeta> --limpia` | Lo mismo sobre un fondo liso y con la IP ocultada: son las imágenes de este manual (`docs/img`) |
+| `--captura <carpeta> --limpia --sin-torvix` | Solo las dos imágenes del aspecto sin Torvix instalado |
 | `--panel` | Abre la ventana de historial y ajustes |
 | `--salir` | Pide a la instancia abierta que se cierre (lo usa el instalador) |
 | `--inicio si\|no` | Activa o desactiva el inicio con Windows |

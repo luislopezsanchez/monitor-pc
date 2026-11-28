@@ -12,6 +12,8 @@ public sealed class Config
     /// <summary>Pegado al escritorio: siempre detrás de las demás ventanas.</summary>
     public bool Anclado { get; set; }
     public bool Horizontal { get; set; }
+    // El usuario ocultó el hueco de Torvix (solo se muestra mientras Torvix no está instalado).
+    public bool TorvixOculto { get; set; }
     /// <summary>Widget ampliado (con el detalle) o solo la barra.</summary>
     public bool Ampliado { get; set; }
     public string Pestana { get; set; } = "cpu";

@@ -97,6 +97,9 @@ public sealed class Instantanea
     public int? Bateria { get; init; }
     public bool? Enchufado { get; init; }
 
+    // Estado de Torvix en este equipo (instalado, en marcha o parado).
+    public InfoTorvix Torvix { get; init; } = InfoTorvix.Ninguno;
+
     public IReadOnlyList<Ventilador> Ventiladores { get; init; } = [];
     public IReadOnlyList<Proceso> TopCpu { get; init; } = [];
     public IReadOnlyList<Proceso> TopRam { get; init; } = [];

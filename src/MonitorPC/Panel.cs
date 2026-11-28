@@ -161,6 +161,7 @@ sealed class VistaAjustes : Vista
         }
         var mm = new StackPanel();
         mm.Children.Add(m);
+        mm.Children.Add(Casilla("Mostrar el hueco de Torvix mientras no esté instalado", !cfg.TorvixOculto, v => cfg.TorvixOculto = !v));
         mm.Children.Add(UI.T("Los módulos sin datos en este equipo (por ejemplo, batería en un PC de escritorio) se ocultan solos.", 12, Tema.Suave));
         Children.Add(UI.Tarjeta("Módulos del widget", mm));
 

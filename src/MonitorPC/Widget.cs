@@ -37,72 +37,87 @@ sealed class Linea : FrameworkElement
 }
 
 /// <summary>
-/// Círculo que sobresale de la barra: muestra la temperatura de la CPU con su anillo.
-/// El borde toma el color del estado general y late si hay algo crítico.
+/// Círculo principal, a la izquierda: el escudo de Torvix. Con Torvix en marcha muestra su estado en color; parado, en rojo
+/// y latiendo; sin Torvix, un hueco discontinuo con «+» que respira despacio y que invita a completar el equipo.
 /// </summary>
 sealed class Orbe : FrameworkElement
 {
-    static readonly Brush Fondo = Fijo(Color.FromRgb(0x17, 0x1B, 0x22));
+    public static readonly DependencyProperty FaseProperty = DependencyProperty.Register(nameof(Fase), typeof(double),
+        typeof(Orbe), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    public double Fase { get => (double)GetValue(FaseProperty); set => SetValue(FaseProperty, value); }
+
+    static readonly Geometry Escudo = Geometry.Parse("M12,1.5 L21.5,5 L21.5,12.2 C21.5,17.5 17.6,21.5 12,24.5 C6.4,21.5 2.5,17.5 2.5,12.2 L2.5,5 Z");
+    static readonly Geometry Tic = Geometry.Parse("M7.6,12.8 L10.8,16 L16.6,9.6");
+    static readonly Brush Fondo = Fijo(Color.FromRgb(0x17, 0x1B, 0x22)), Gris = Fijo(Color.FromRgb(0x8A, 0x97, 0xA8)), Tinta = Fijo(Color.FromRgb(0x0B, 0x0E, 0x12));
     static Brush Fijo(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
-    Nivel _general, _temp;
-    double? _valor;
-    bool _pulso;
+
+    EstadoTorvix _e = EstadoTorvix.NoInstalado;
+    string _modo = "";
 
     public Orbe() { Width = Height = 48; Cursor = Cursors.Hand; }
 
-    public void Fijar(Nivel general, Nivel temp, double? valor)
+    public void Fijar(EstadoTorvix e)
     {
-        if (general != _general || temp != _temp || Math.Round(valor ?? -1) != Math.Round(_valor ?? -1))
+        if (e != _e) { _e = e; InvalidateVisual(); }
+        string modo = IsVisible ? e.ToString() : "";
+        if (modo == _modo) return;
+        _modo = modo;
+        BeginAnimation(FaseProperty, null); BeginAnimation(OpacityProperty, null); Opacity = 1; Fase = 0;
+        if (modo == nameof(EstadoTorvix.NoInstalado))
         {
-            _general = general; _temp = temp; _valor = valor;
-            InvalidateVisual();
+            var a = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(2200)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase() };
+            Timeline.SetDesiredFrameRate(a, 10);
+            BeginAnimation(FaseProperty, a);
         }
-        bool pulso = general == Nivel.Critico && IsVisible;
-        if (pulso == _pulso) return;
-        _pulso = pulso;
-        if (pulso)
+        else if (modo == nameof(EstadoTorvix.Parado))
         {
-            var p = new DoubleAnimation(1, 0.6, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+            var p = new DoubleAnimation(1, 0.5, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
             Timeline.SetDesiredFrameRate(p, 15);
             BeginAnimation(OpacityProperty, p);
         }
-        else BeginAnimation(OpacityProperty, null);
     }
 
     protected override void OnRender(DrawingContext dc)
     {
-        double R = ActualWidth / 2, r = R - 5.5, gr = 3.2;
+        double R = ActualWidth / 2;
         var c = new Point(R, R);
-        var borde = _general == Nivel.Normal ? Tema.Borde : Tema.Alfa(Tema.De(_general), 200);
-        dc.DrawEllipse(Fondo, new Pen(borde, 1.3), c, R - 0.7, R - 0.7);
-        dc.DrawEllipse(null, new Pen(Tema.Pista, gr), c, r, r);
-        var color = Tema.De(_temp);
-        if (_valor is double v)
+        var cian = ((SolidColorBrush)Tema.Cian).Color;
+        switch (_e)
         {
-            double f = Math.Clamp(v / 100, 0, 1);
-            var pen = new Pen(color, gr) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-            if (f > 0.999) dc.DrawEllipse(null, pen, c, r, r);
-            else if (f > 0.01)
-            {
-                double ang = f * 2 * Math.PI;
-                var g = new StreamGeometry();
-                using (var ctx = g.Open())
-                {
-                    ctx.BeginFigure(new Point(c.X, c.Y - r), false, false);
-                    ctx.ArcTo(new Point(c.X + r * Math.Sin(ang), c.Y - r * Math.Cos(ang)), new Size(r, r), 0, f > 0.5, SweepDirection.Clockwise, true, false);
-                }
-                g.Freeze();
-                dc.DrawGeometry(null, pen, g);
-            }
+            case EstadoTorvix.Activo:
+                dc.DrawEllipse(Fondo, new Pen(Tema.Alfa(Tema.Cian, 190), 1.3), c, R - 0.7, R - 0.7);
+                Dibujar(dc, Tema.Cian, Tema.Alfa(Tema.Cian, 45), true);
+                break;
+            case EstadoTorvix.Parado:
+                dc.DrawEllipse(Fondo, new Pen(Tema.Coral, 1.3), c, R - 0.7, R - 0.7);
+                Dibujar(dc, Tema.Coral, Tema.Alfa(Tema.Coral, 45), false);
+                dc.DrawLine(new Pen(Tema.Coral, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, new Point(24, 19), new Point(24, 25));
+                dc.DrawEllipse(Tema.Coral, null, new Point(24, 28.6), 1.3, 1.3);
+                break;
+            default:
+                // Contorno discontinuo que pasa despacio del gris al color de acento.
+                var g = ((SolidColorBrush)Gris).Color;
+                byte M(byte a, byte b) => (byte)(a + (b - a) * Fase);
+                var borde = new SolidColorBrush(Color.FromRgb(M(g.R, cian.R), M(g.G, cian.G), M(g.B, cian.B)));
+                if (Fase > 0.5) dc.DrawEllipse(Tema.Alfa(Tema.Cian, (byte)(30 * (Fase - 0.5) * 2)), null, c, R - 0.7, R - 0.7);
+                dc.DrawEllipse(null, new Pen(borde, 1.5) { DashStyle = new DashStyle([3, 3], 0) }, c, R - 0.7, R - 0.7);
+                Dibujar(dc, Gris, null, false);
+                // Insignia «+»
+                var p = new Point(R * 2 - 8, R * 2 - 8);
+                dc.DrawEllipse(Tema.Cian, new Pen(Tinta, 2), p, 9.5, 9.5);
+                var lapiz = new Pen(Tinta, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                dc.DrawLine(lapiz, new Point(p.X - 4, p.Y), new Point(p.X + 4, p.Y));
+                dc.DrawLine(lapiz, new Point(p.X, p.Y - 4), new Point(p.X, p.Y + 4));
+                break;
         }
-        double ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var num = new FormattedText(_valor is double t ? $"{t:0}°" : "–", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(Tema.Fuente, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 14, _valor == null ? Tema.Suave : _temp == Nivel.Normal ? Tema.Texto : color, ppd);
-        var eti = new FormattedText("CPU", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(Tema.Fuente, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 7.5, Tema.Suave, ppd);
-        double alto = num.Height + eti.Height - 3;
-        dc.DrawText(num, new Point(c.X - num.Width / 2 + (_valor == null ? 0 : 1.5), c.Y - alto / 2));
-        dc.DrawText(eti, new Point(c.X - eti.Width / 2, c.Y - alto / 2 + num.Height - 3));
+    }
+
+    static void Dibujar(DrawingContext dc, Brush trazo, Brush? relleno, bool tic)
+    {
+        dc.PushTransform(new TranslateTransform(12, 10.5));
+        dc.DrawGeometry(relleno, new Pen(trazo, 1.8) { LineJoin = PenLineJoin.Round }, Escudo);
+        if (tic) dc.DrawGeometry(null, new Pen(trazo, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, Tic);
+        dc.Pop();
     }
 }
 /// <summary>Un valor de la barra compacta: título, cifra, dato secundario y línea animada.</summary>
@@ -167,12 +182,18 @@ sealed class Pestana : Border
 sealed class Widget : Window
 {
     static readonly (string Clave, string Nombre, double Ancho)[] Mods =
-        [("cpu", "CPU", 48), ("ram", "RAM", 48), ("gpu", "GPU", 72), ("disco", "DISCO", 48), ("red", "RED", 86), ("bat", "BATERÍA", 58)];
+        [("cpu", "CPU", 68), ("ram", "RAM", 48), ("gpu", "GPU", 72), ("disco", "DISCO", 48), ("red", "RED", 86), ("bat", "BATERÍA", 58)];
 
     readonly Contexto _c;
     readonly Border _marco;
     readonly StackPanel _detalle = new() { Margin = new Thickness(4, 0, 4, 4), Visibility = Visibility.Collapsed };
     readonly Orbe _orbe = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+    StackPanel _barra = null!;
+    bool _orbeVisible = true;
+    // Pestaña de Torvix (se abre con el círculo): sustituye al contenido normal mientras está abierta.
+    readonly StackPanel _tvCont = new();
+    Border _tvBorde = null!;
+    string _tvFirma = "";
     readonly Dictionary<string, (UIElement Sep, UIElement Caja)> _cajas = [];
     readonly Dictionary<string, Segmento> _seg = [];
     readonly Dictionary<string, Pestana> _tab = [];
@@ -218,8 +239,8 @@ sealed class Widget : Window
         FontFamily = Tema.Fuente; UseLayoutRounding = true; ShowActivated = false;
 
         // Barra compacta
-        var barra = new StackPanel { Orientation = Orientation.Horizontal, Height = 30, Margin = new Thickness(26, 4, 5, 4) };
-        _orbe.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(Diagnostico); };
+        var barra = _barra = new StackPanel { Orientation = Orientation.Horizontal, Height = 30, Margin = new Thickness(26, 4, 5, 4) };
+        _orbe.MouseLeftButtonDown += (_, e) => { e.Handled = true; ArrastrarOClic(() => Pestana("tv")); };
 
         foreach (var (clave, nombre, ancho) in Mods)
         {
@@ -285,6 +306,7 @@ sealed class Widget : Window
         cont.Children.Add(_hilosCaja); cont.Children.Add(_subtitulo); cont.Children.Add(_discos);
         for (int i = 0; i < _filas.Length; i++) { _filas[i] = new FilaLista(); cont.Children.Add(_filas[i]); }
         cont.Children.Add(_semanaCaja);        var contenido = _contenido = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(0, 0, 12, 12), Padding = new Thickness(12, 10, 12, 10), Child = cont };
+        _tvBorde = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10, 12, 10), Child = _tvCont, Visibility = Visibility.Collapsed };
         _diagBorde = new Border { Background = Tema.Tarjeta, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10, 12, 10), Child = _diag, Visibility = Visibility.Collapsed };
 
         _pieTexto = new TextBlock { FontSize = 11.5, Foreground = Tema.Suave, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -300,7 +322,7 @@ sealed class Widget : Window
         DockPanel.SetDock(panel, Dock.Right); DockPanel.SetDock(_piePunto, Dock.Left);
         pie.Children.Add(panel); pie.Children.Add(_piePunto); pie.Children.Add(_pieTexto);
 
-        _detalle.Children.Add(_tabs); _detalle.Children.Add(contenido); _detalle.Children.Add(_diagBorde); _detalle.Children.Add(pie);
+        _detalle.Children.Add(_tabs); _detalle.Children.Add(contenido); _detalle.Children.Add(_diagBorde); _detalle.Children.Add(_tvBorde); _detalle.Children.Add(pie);
 
         var frDock = new DockPanel();
         DockPanel.SetDock(_frIr, Dock.Right); DockPanel.SetDock(_frTitulo, Dock.Left);
@@ -412,7 +434,7 @@ sealed class Widget : Window
 
     public void Pestana(string clave)
     {
-        if (!_tab.ContainsKey(clave)) return;
+        if (!_tab.ContainsKey(clave) && clave != "tv") return;
         _c.Config.Pestana = clave; _c.Config.Ampliado = true; _verDiag = false;
         _c.AplicarConfig();
     }
@@ -447,12 +469,17 @@ sealed class Widget : Window
             if (ver) primero = false;
         }
         // Ancho fijo del widget: margen del círculo + valores visibles + separadores + botón. Nada lo puede ensanchar.
-        double ancho = 26 + 25 + 5;
+        double ancho = (_orbeVisible ? 26 : 8) + 25 + 5;
+        _orbe.Visibility = _orbeVisible ? Visibility.Visible : Visibility.Collapsed;
+        _marco.Margin = new Thickness(_orbeVisible ? 24 : 0, 4, 0, 0);
+        _barra.Margin = new Thickness(_orbeVisible ? 26 : 8, 4, 5, 4);
+        _franja.Margin = new Thickness(_orbeVisible ? 26 : 8, 0, 5, 6);
         int vis = 0;
         foreach (var (clave, _, w) in Mods) if (Ver(clave)) { ancho += w; vis++; }
         _todo.Width = ancho + 5 * Math.Max(0, vis - 1);
         foreach (var (clave, p) in _tab) p.Visibility = Ver(clave) ? Visibility.Visible : Visibility.Collapsed;
-        if (!_tab.TryGetValue(cfg.Pestana, out var act) || act.Visibility != Visibility.Visible)
+        if (cfg.Pestana == "tv" && !_orbeVisible) cfg.Pestana = "cpu";
+        if (cfg.Pestana != "tv" && (!_tab.TryGetValue(cfg.Pestana, out var act) || act.Visibility != Visibility.Visible))
             cfg.Pestana = _tab.FirstOrDefault(t => t.Value.Visibility == Visibility.Visible).Key ?? "cpu";
         _tabs.Columns = Math.Max(1, _tab.Values.Count(p => p.Visibility == Visibility.Visible));
     }
@@ -468,17 +495,22 @@ sealed class Widget : Window
         Hay("disco", s.VolumenSistema != null);
         Hay("red", s.RedAdaptador != null);
         Hay("bat", s.Bateria != null);
+        bool verOrbe = s.Torvix.Estado != EstadoTorvix.NoInstalado || !cfg.TorvixOculto;
+        if (verOrbe != _orbeVisible) { _orbeVisible = verOrbe; cambio = true; }
         if (cambio) Visibilidad();
 
         _hallazgos = _c.Diagnosticar(s);
         Nivel N(string m) => Reglas.Peor(_hallazgos, m);
-        _orbe.Fijar(Reglas.Peor(_hallazgos), Util.NivelDe(s.CpuTemp, cfg.TempAdv, cfg.TempCrit), s.CpuTemp);
-        _orbe.ToolTip = (s.CpuTemp == null ? "Temperatura de la CPU: " + s.MotivoSensorCpu.ToLowerInvariant() : "Temperatura de la CPU")
-            + (_hallazgos.Count > 0 ? $"\n{_hallazgos.Count} {(_hallazgos.Count == 1 ? "aviso" : "avisos")}: {_hallazgos[0].Corto}" : "\nTodo en orden") + "\nClic: ver diagnóstico";
-        string tab = cfg.Pestana;
+        _orbe.Fijar(s.Torvix.Estado);
+        _orbe.ToolTip = s.Torvix.Estado switch
+        {
+            EstadoTorvix.Activo => "Torvix: protección en marcha" + (s.Torvix.Version != null ? $" (versión {s.Torvix.Version})" : "") + "\nClic: ver detalle",
+            EstadoTorvix.Parado => "Torvix: la protección está parada\nClic: ver qué hacer",
+            _ => "Torvix no está instalado\nClic: completar tu equipo con Torvix",
+        };        string tab = cfg.Pestana;
         foreach (var (clave, seg) in _seg) seg.Activo(cfg.Ampliado && !_verDiag && clave == tab);
 
-        _seg["cpu"].Poner(s.CpuUso is double cu ? $"{cu:0}%" : "–", "", s.CpuUso, N("cpu"));
+        _seg["cpu"].Poner(s.CpuUso is double cu ? $"{cu:0}%" : "–", s.CpuTemp is double ct ? $"{ct:0}°" : "", s.CpuUso, N("cpu"));
         _seg["ram"].Poner($"{s.RamPorc:0}%", "", s.RamPorc, N("ram"));
         if (s.Gpu is { } g) _seg["gpu"].Poner(g.Uso is double gu ? $"{gu:0}%" : "–", g.Temp is double gt ? $"{gt:0}°" : "", g.Uso, N("gpu"));
         if (s.VolumenSistema is { } vs) _seg["disco"].Poner($"{vs.PorcUsado:0}%", "", vs.PorcUsado, N("disco"));
@@ -494,15 +526,105 @@ sealed class Widget : Window
         _tab["disco"].Anillo.Fijar(s.VolumenSistema?.PorcUsado, N("disco"), s.VolumenSistema is { } a3 ? $"{a3.PorcUsado:0}%" : "–");
         _tab["red"].Anillo.Fijar(100 * (s.RedBajada ?? 0) / maxRed, Nivel.Normal, "⇅");
         foreach (var (clave, p) in _tab) p.Activa(!_verDiag && clave == tab, N(clave));
-        _contenido.Visibility = _verDiag ? Visibility.Collapsed : Visibility.Visible;
+        bool verTv = !_verDiag && tab == "tv";
+        _contenido.Visibility = _verDiag || verTv ? Visibility.Collapsed : Visibility.Visible;
         _diagBorde.Visibility = _verDiag ? Visibility.Visible : Visibility.Collapsed;
+        _tvBorde.Visibility = verTv ? Visibility.Visible : Visibility.Collapsed;
         if (_verDiag) PintarDiag(s);
+        else if (verTv) PintarTv(s);
         else Detalle(s, tab, N(tab));
 
         var peor = Reglas.Peor(_hallazgos);
         _piePunto.Background = Tema.De(peor);
         _pieTexto.Text = _hallazgos.Count == 0 ? "Todo en orden"
             : $"{_hallazgos.Count} {(_hallazgos.Count == 1 ? "aviso" : "avisos")} · {_hallazgos[0].Corto}";
+    }
+
+    /// <summary>Pestaña de Torvix: su estado si está instalado y, si no, la invitación a instalarlo.</summary>
+    void PintarTv(Instantanea s)
+    {
+        var tv = s.Torvix;
+        string firma = $"{tv.Estado}|{tv.Version}|{tv.Firmas:yyyyMMddHHmm}";
+        if (firma == _tvFirma) return;
+        _tvFirma = firma;
+        _tvCont.Children.Clear();
+        TextBlock T(string texto, double tam, Brush color, bool negrita = false, double arriba = 0, HorizontalAlignment ha = HorizontalAlignment.Left) => new()
+        {
+            Text = texto, FontSize = tam, Foreground = color, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, arriba, 0, 0),
+            FontWeight = negrita ? FontWeights.SemiBold : FontWeights.Normal, HorizontalAlignment = ha,
+            TextAlignment = ha == HorizontalAlignment.Center ? TextAlignment.Center : TextAlignment.Left,
+        };
+        Border Boton(string texto, bool principal, Action clic)
+        {
+            var b = new Border
+            {
+                CornerRadius = new CornerRadius(principal ? 9 : 8), Padding = new Thickness(principal ? 22 : 14, principal ? 8 : 5, principal ? 22 : 14, principal ? 8 : 5), Cursor = Cursors.Hand,
+                Background = principal ? Tema.Cian : Tema.Tarjeta2, BorderBrush = Tema.Borde, BorderThickness = new Thickness(principal ? 0 : 1),
+                Child = new TextBlock { Text = texto, FontSize = principal ? 13 : 12, FontWeight = principal ? FontWeights.SemiBold : FontWeights.Normal, Foreground = principal ? new SolidColorBrush(Color.FromRgb(6, 16, 15)) : Tema.Texto },
+            };
+            b.MouseLeftButtonDown += (_, e) => { e.Handled = true; clic(); };
+            return b;
+        }
+
+        if (tv.Estado == EstadoTorvix.NoInstalado)
+        {
+            _tvCont.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M12,1.5 L21.5,5 L21.5,12.2 C21.5,17.5 17.6,21.5 12,24.5 C6.4,21.5 2.5,17.5 2.5,12.2 L2.5,5 Z"), Stroke = Tema.Suave,
+                StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round, Stretch = Stretch.Uniform, Width = 38, Height = 42, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0),
+            });
+            _tvCont.Children.Add(T("Completa tu equipo con Torvix", 15, Tema.Texto, true, 8, HorizontalAlignment.Center));
+            _tvCont.Children.Add(T("Un antivirus independiente que se suma a la protección de Windows.", 12, Tema.Suave, false, 4, HorizontalAlignment.Center));
+            var lista = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 12) };
+            foreach (var l in new[] { "Vigila archivos, web y memorias USB en tiempo real", "Se actualiza solo y casi no se nota", "Explica en lenguaje llano lo que encuentra" })
+            {
+                var fila = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+                fila.Children.Add(new TextBlock { Text = "✓  ", FontSize = 12, Foreground = Tema.Cian, FontWeight = FontWeights.Bold });
+                fila.Children.Add(new TextBlock { Text = l, FontSize = 12, Foreground = Tema.Texto });
+                lista.Children.Add(fila);
+            }
+            _tvCont.Children.Add(lista);
+            var cta = Boton("Descargar Torvix", true, TorvixLocal.AbrirWeb);
+            cta.HorizontalAlignment = HorizontalAlignment.Center;
+            _tvCont.Children.Add(cta);
+            var ocultar = new TextBlock { Text = "Ocultar este hueco", FontSize = 11, Foreground = Tema.Suave, TextDecorations = TextDecorations.Underline, Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 2) };
+            ocultar.MouseLeftButtonDown += (_, e) =>
+            {
+                e.Handled = true;
+                _c.Config.TorvixOculto = true; _c.Config.Pestana = "cpu";
+                _c.AplicarConfig();
+            };
+            _tvCont.Children.Add(ocultar);
+            _tvCont.Children.Add(T("Se puede volver a mostrar desde Ajustes.", 10, Tema.Suave, false, 2, HorizontalAlignment.Center));
+            return;
+        }
+
+        bool activo = tv.Estado == EstadoTorvix.Activo;
+        _tvCont.Children.Add(T("TORVIX", 10, Tema.Suave, true));
+        if (!activo)
+        {
+            var av = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 6, 0, 0), BorderThickness = new Thickness(1), Background = Tema.Alfa(Tema.Coral, 34), BorderBrush = Tema.Alfa(Tema.Coral, 100) };
+            var sp = new StackPanel();
+            sp.Children.Add(T("▲ La protección de Torvix está parada", 12, Tema.Coral, true));
+            sp.Children.Add(T("No se vigilan archivos, web ni memorias USB. Ábrelo y reactívala.", 11.5, Tema.Texto, false, 3));
+            av.Child = sp;
+            _tvCont.Children.Add(av);
+        }
+        var hechos = new UniformGrid { Columns = 4, Margin = new Thickness(0, 10, 0, 0) };
+        string Fecha(DateTime? d) => d is DateTime x ? (x.Date == DateTime.Today ? "hoy " + x.ToString("HH:mm") : x.Date == DateTime.Today.AddDays(-1) ? "ayer " + x.ToString("HH:mm") : x.ToString("d MMM", new System.Globalization.CultureInfo("es-ES"))) : "—";
+        foreach (var (n, v, ok) in new (string, string, bool)[] { ("Protección", activo ? "Activa" : "Parada", activo), ("Versión", tv.Version ?? "—", true), ("Servicio", activo ? "En marcha" : "Detenido", activo), ("Firmas", Fecha(tv.Firmas), true) })
+        {
+            var sp = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
+            sp.Children.Add(new TextBlock { Text = n, FontSize = 10, Foreground = Tema.Suave });
+            sp.Children.Add(new TextBlock { Text = v, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = ok ? Tema.Texto : Tema.Coral, TextTrimming = TextTrimming.CharacterEllipsis });
+            hechos.Children.Add(sp);
+        }
+        _tvCont.Children.Add(hechos);
+        var botones = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
+        var abrir = Boton("Abrir Torvix", false, () => TorvixLocal.Abrir(_c.Motor.Ultima?.Torvix ?? tv));
+        botones.Children.Add(abrir);
+        _tvCont.Children.Add(botones);
+        _tvCont.Children.Add(T("El widget solo lee el estado de Torvix en este equipo.", 10, Tema.Suave, false, 10));
     }
 
     void Franja(bool ampliado)
@@ -733,6 +855,7 @@ sealed class Widget : Window
         }
         menu.Items.Add(Item(cfg.Ampliado ? "Reducir" : "Ampliar", () => Ampliar(!cfg.Ampliado)));
         menu.Items.Add(Item("Diagnóstico", Diagnostico));
+        menu.Items.Add(Item("Torvix", () => Pestana("tv")));
         menu.Items.Add(Item("Historial…", () => _c.AbrirPanel("Historial")));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Siempre visible", () => { cfg.SiempreVisible = !cfg.SiempreVisible; if (cfg.SiempreVisible) cfg.Anclado = false; _c.AplicarConfig(); }, cfg.SiempreVisible));

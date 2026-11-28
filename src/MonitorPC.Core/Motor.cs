@@ -29,6 +29,7 @@ public sealed class Motor : IDisposable
     string _lento = "";
     int _trazas;
     Timer? _vigia;
+    InfoTorvix _torvix = InfoTorvix.Ninguno;
     void EnFondo(string nombre, Action a, Func<bool> ocupado, Action<bool> poner)
     {
         if (ocupado()) return;
@@ -156,6 +157,7 @@ public sealed class Motor : IDisposable
         // GPU principal: la real con más memoria dedicada. Si solo hay integrada, esa.
         Seguro(() => _gpuAd = Dxgi.Enumerar().Where(a => !a.Software && !a.Nombre.Contains("Basic Render"))
             .OrderByDescending(a => a.VramDedicada).FirstOrDefault());
+        Seguro(() => _torvix = TorvixLocal.Leer());
         // La primera vez, antes de la primera muestra: así nunca sale un widget sin discos ni red.
         Seguro(Topologia); Seguro(ElegirRed);
         if (UsarSensores) Seguro(() => _sens.Abrir(_admin, _gpuAd?.Nombre));
@@ -167,6 +169,7 @@ public sealed class Motor : IDisposable
         _pdh.Collect();
         // Lo lento (discos que despiertan, lectura S.M.A.R.T.) va en segundo plano: el widget no se congela.
         if (n % 30 == 0 && n > 0) { EnFondo("topología", Topologia, () => _ocupTopo, v => _ocupTopo = v); Medir("red", ElegirRed); }
+        if (n % 5 == 0 && n > 0) Medir("torvix", () => _torvix = TorvixLocal.Leer());
         if (n % 3 == 0 && !_ocupDiscos) Medir("sensores", _sens.Rapido); // la fuente más cara del motor: cada 3 s
         if (_admin && _sens.HayDiscos && n % 300 == 2) EnFondo("discos", _sens.LeerDiscos, () => _ocupDiscos, v => _ocupDiscos = v);
         if (ConProcesos || ConProcesosWidget) { if (n % 2 == 0) Medir("procesos", Procesos); }
@@ -283,7 +286,7 @@ public sealed class Motor : IDisposable
             RedBajada = bajada, RedSubida = subida, RedSesionBajada = _sesionB, RedSesionSubida = _sesionS,
             RedAdaptador = _redNombre, RedIp = _redIp, RedEnlaceMbps = _redEnlace,
             Bateria = _bateria, Enchufado = _enchufado,
-            Ventiladores = _sens.Ventiladores, TopCpu = _topCpu, TopRam = _topRam, TopGpu = topGpu,
+            Ventiladores = _sens.Ventiladores, TopCpu = _topCpu, TopRam = _topRam, TopGpu = topGpu, Torvix = _torvix,
         };
 
         SCpu.Add(cpu); SRam.Add(ramTotal > 0 ? ins.RamPorc : null); SGpu.Add(gpu?.Uso);

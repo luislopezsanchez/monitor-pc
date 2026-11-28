@@ -77,6 +77,12 @@ public static class Reglas
             h.Add(new(b <= 7 ? Nivel.Critico : Nivel.Advertencia, "bat", "Batería baja", "Batería baja",
                 $"Queda un {b} % de batería y el equipo no está enchufado.", [$"{b} %"], ["Conecta el cargador."]));
 
+        if (s.Torvix.Estado == EstadoTorvix.Parado)
+            h.Add(new(Nivel.Critico, "tv", "La protección de Torvix está parada", "Torvix parado",
+                "Torvix está instalado pero su servicio no está en marcha, así que no se vigilan archivos, web ni memorias USB.",
+                ["Servicio detenido", s.Torvix.Version is string tver ? "Versión " + tver : "Instalado"],
+                ["Abre Torvix desde la pestaña del escudo y reactiva la protección.", "Si se vuelve a parar sola, reinicia el equipo."]));
+
         h.Sort((x, y) => y.Nivel.CompareTo(x.Nivel));
         return h;
     }

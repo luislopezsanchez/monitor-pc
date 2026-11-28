@@ -58,6 +58,9 @@ Widget de escritorio + panel ampliado. C# / .NET 10 / WPF. Responder siempre en 
   `red_dia`; los días anteriores se estiman del historial por minuto).
 - 0.5.0: el panel grande se sustituye por una ventana pequeña «Historial y ajustes»; el diagnóstico completo, los avisos
   recientes, los datos del equipo y el aviso de sensores están en el widget.
+- 0.6.0: el círculo de la izquierda es el escudo de Torvix (instalado/parado/no instalado, ocultable); la temperatura de CPU va
+  junto a su uso. Detección local (registro, servicio, `update-status.json`), sin red; `--sin-torvix` fotografía el hueco.
+  URL de descarga provisional: `TorvixLocal.Web`.
 - El diseño se itera primero en la maqueta y luego se lleva al programa. El panel aún tiene el estilo antiguo.
 
 ## Pruebas desde Claude
