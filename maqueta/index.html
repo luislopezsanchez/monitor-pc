@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor PC · maqueta</title>
+<style>
+:root{--ac:#3dd6c6;--bg:#0b0e12;--card:#151a21;--card2:#1b222b;--line:#252d38;--txt:#e9eef3;--mut:#8591a0;--warn:#f5b544;--crit:#ff5d5d;--ok:var(--ac)}
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:var(--txt);font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+.barra{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:10px 16px;background:#10141a;border-bottom:1px solid var(--line)}
+.barra b{font-weight:600;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
+.grupo{display:flex;align-items:center;gap:4px}
+.grupo{flex-wrap:wrap}.grupo button{white-space:nowrap;background:#1a2029;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:5px 11px;font:inherit;cursor:pointer}
+.grupo button.on{background:var(--ac);color:#06100f;border-color:var(--ac);font-weight:600}
+.muestra{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.muestra.on{border-color:#fff}
+.escena{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;padding:20px 12px 60px;min-height:100vh;
+  background:radial-gradient(900px 500px at 15% 10%,#16222b 0,transparent 60%),radial-gradient(700px 500px at 90% 80%,#1b1a2b 0,transparent 60%),#090c10}
+.col{min-width:0;max-width:100%;display:flex;flex-direction:column;gap:10px}
+.nota{color:var(--mut);font-size:12px;max-width:300px}
+.titulo{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+.ok{--c:var(--ok)}.warn{--c:var(--warn)}.crit{--c:var(--crit)}
+@media(max-width:700px){.panel{grid-template-columns:1fr}.nav{border-right:0;border-bottom:1px solid var(--line)}.tar,.bien{grid-template-columns:1fr 1fr}}
+@keyframes pulso{50%{opacity:.55}}
+@keyframes halo{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--crit) 55%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
+@keyframes flujo{to{stroke-dashoffset:-24}}
+
+/* ---------- Widget A: columna ---------- */
+.wA{width:268px;max-width:100%;background:rgba(18,22,28,.92);border:1px solid var(--line);border-radius:18px;padding:6px;backdrop-filter:blur(14px)}
+.wA .estado{display:flex;align-items:center;gap:8px;padding:8px 10px 9px;font-weight:600}
+.wA .estado i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.wA .estado.crit i{animation:halo 1.4s infinite}
+.wA .estado span{margin-left:auto;color:var(--mut);font-weight:400;font-size:12px}
+.fila{display:grid;grid-template-columns:50px 1fr;gap:10px;align-items:center;padding:8px 9px;border-radius:12px;cursor:pointer;position:relative}
+.fila:hover{background:#1c232d}
+.fila.warn,.fila.crit{background:color-mix(in srgb,var(--c) 11%,transparent)}
+.fila.crit::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--c)}
+.fila .cab{display:flex;align-items:baseline;gap:6px}
+.fila .cab .t{font-size:11px;font-weight:600;color:var(--mut);letter-spacing:.05em}
+.fila .cab .v{margin-left:auto;font-size:13px}
+.fila .causa{font-size:11.5px;color:var(--c);margin-top:3px;font-weight:600}
+.fila .sub{font-size:11px;color:var(--mut);margin-top:2px}
+svg.aro text{font:600 14px "Segoe UI Variable Display","Segoe UI";fill:var(--txt)}
+svg.aro .u{font-size:8px;fill:var(--mut);font-weight:400}
+svg.aro .p{transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1),stroke .3s}
+.crit svg.aro .p{animation:pulso 1.2s infinite}
+svg.spark{display:block;width:100%;height:20px;margin-top:3px}
+
+/* ---------- Widget B: píldora ---------- */
+.wB{display:inline-flex;flex-wrap:wrap;max-width:100%;background:rgba(18,22,28,.94);border:1px solid var(--line);border-radius:14px;padding:4px;gap:2px}
+.seg{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:10px;cursor:pointer}
+.seg:hover{background:#1c232d}
+.seg.warn,.seg.crit{background:color-mix(in srgb,var(--c) 14%,transparent)}
+.seg.crit{animation:pulso 1.6s infinite}
+.seg .m{width:4px;height:24px;border-radius:3px;background:#2a323d;position:relative;overflow:hidden}
+.seg .m i{position:absolute;left:0;right:0;bottom:0;background:var(--c);transition:height .5s}
+.seg .t{font-size:10px;color:var(--mut);font-weight:600;letter-spacing:.05em}
+.seg .v{font-size:14px;font-weight:600;line-height:1.1}
+.seg.warn .v,.seg.crit .v{color:var(--c)}
+.wBaviso{margin-top:6px;display:inline-flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--crit) 14%,#12161c);border:1px solid color-mix(in srgb,var(--crit) 40%,transparent);border-radius:10px;padding:6px 12px;font-size:12px}
+.wBaviso b{color:var(--crit)}
+
+/* ---------- Widget C: instrumentos ---------- */
+.wC{width:268px;max-width:100%;background:rgba(18,22,28,.92);border:1px solid var(--line);border-radius:22px;padding:14px}
+.wC .foco{position:relative;display:grid;place-items:center}
+.wC .foco .c{position:absolute;text-align:center}
+.wC .foco .c .g{font:600 40px/1 "Segoe UI Variable Display","Segoe UI"}
+.wC .foco .c .l{font-size:11px;color:var(--mut);letter-spacing:.06em;font-weight:600;margin-top:2px}
+.wC .foco .c .e{font-size:11.5px;color:var(--c);font-weight:600;margin-top:4px}
+.wC .foco .arco{transition:stroke-dashoffset .6s,stroke .3s}
+.wC .foco.crit .arco{animation:pulso 1.2s infinite}
+.cuad{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.cas{background:var(--card2);border-radius:12px;padding:8px 10px;cursor:pointer;border:1px solid transparent}
+.cas.warn,.cas.crit{border-color:color-mix(in srgb,var(--c) 55%,transparent)}
+.cas .t{font-size:10px;color:var(--mut);font-weight:600;letter-spacing:.05em}
+.cas .v{font-size:19px;font-weight:600;line-height:1.15}
+.cas .v small{font-size:11px;color:var(--mut);font-weight:400}
+.red{display:flex;align-items:center;gap:10px;margin-top:8px;background:var(--card2);border-radius:12px;padding:8px 10px}
+.red svg{flex:1;height:14px}
+.red line{stroke:var(--ac);stroke-width:2;stroke-dasharray:3 9;stroke-linecap:round;animation:flujo .8s linear infinite}
+
+/* ---------- Panel ---------- */
+.panel{width:820px;max-width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:grid;grid-template-columns:200px 1fr;min-height:600px}
+.nav{background:#0f1318;border-right:1px solid var(--line);padding:12px 8px}
+.nav .marca{display:flex;align-items:center;gap:8px;padding:6px 10px 14px;font-weight:600}
+.nav a{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--txt)}
+.nav a:hover{background:#171d25}
+.nav a.on{background:#1c232d;box-shadow:inset 3px 0 0 var(--ac)}
+.nav a i{width:7px;height:7px;border-radius:50%;background:var(--c,#3a4450)}
+.nav a span{margin-left:auto;color:var(--mut);font-size:12px}
+.nav a.crit span,.nav a.warn span{color:var(--c);font-weight:600}
+.nav hr{border:0;border-top:1px solid var(--line);margin:8px 4px}
+.cuerpo{padding:18px;display:flex;flex-direction:column;gap:12px}
+.heroe{display:flex;gap:16px;align-items:center;border-radius:14px;padding:18px;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 20%,var(--card)),var(--card) 65%);border:1px solid color-mix(in srgb,var(--c) 35%,var(--line))}
+.heroe .ico{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);flex:none}
+.heroe h1{margin:0;font:600 21px "Segoe UI Variable Display","Segoe UI"}
+.heroe p{margin:3px 0 0;color:var(--mut)}
+.hall{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:12px;padding:14px 16px}
+.hall h3{margin:0;font-size:15px;font-weight:600;display:flex;gap:8px;align-items:center}
+.hall h3 em{font-style:normal;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 50%,transparent);border-radius:20px;padding:1px 8px}
+.hall p{margin:7px 0 0;color:#c4ccd6}
+.hall .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.hall .chips span{background:var(--card2);border-radius:20px;padding:3px 10px;font-size:12px}
+.hall ol{margin:9px 0 0;padding-left:20px;color:#c4ccd6}
+.hall ol li{margin:2px 0}
+.hall .q{font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-top:11px}
+.bien{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bien div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;display:flex;gap:9px;align-items:center}
+.bien div::before{content:"✓";color:var(--ac);font-weight:700}
+.bien small{color:var(--mut);margin-left:auto}
+.tar{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tar>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;border-top:3px solid var(--c)}
+.tar .g{font:600 26px/1.1 "Segoe UI Variable Display","Segoe UI"}
+.tar .g small{font-size:13px;color:var(--mut);font-weight:400}
+.tar .d{color:var(--mut);font-size:12px;margin-top:2px}
+</style>
+</head>
+<body>
+<div class="barra">
+  <div class="grupo" id="gProp"><b>Widget</b>
+    <button data-v="A">A · Columna</button><button data-v="B">B · Píldora</button><button data-v="C">C · Instrumentos</button></div>
+  <div class="grupo" id="gEsc"><b>Escenario</b>
+    <button data-v="calor">CPU caliente (hoy)</button><button data-v="normal">Todo en orden</button><button data-v="disco">Disco casi lleno</button></div>
+  <div class="grupo" id="gAc"><b>Acento</b></div>
+</div>
+
+<div class="escena">
+  <div class="col">
+    <div class="titulo">Widget de escritorio</div>
+    <div id="widget"></div>
+    <div class="nota" id="notaW"></div>
+  </div>
+  <div class="col" style="flex:1;min-width:320px">
+    <div class="titulo">Panel</div>
+    <div class="panel">
+      <div class="nav" id="nav"></div>
+      <div class="cuerpo" id="cuerpo"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ACENTOS = ['#3dd6c6', '#b6f23c', '#6aa8ff', '#b68cff', '#ff9a4d'];
+const ESC = {
+  calor:  { cpu: 22, temp: 95, w: 57, fan: 3154, ram: 52, gpu: 4,  gput: 45, vram: 8, disco: 84, libre: 73.5, dtemp: 59 },
+  normal: { cpu: 14, temp: 48, w: 28, fan: 1100, ram: 46, gpu: 6,  gput: 44, vram: 8, disco: 62, libre: 176,  dtemp: 41 },
+  disco:  { cpu: 18, temp: 52, w: 31, fan: 1250, ram: 71, gpu: 3,  gput: 43, vram: 8, disco: 96, libre: 18.4, dtemp: 68 },
+};
+let prop = 'A', esc = 'calor', pag = 'diag';
+const s = { ...ESC.calor, baja: 3, sube: 2 };
+const H = { cpu: [], temp: [], ram: [], gpu: [], disco: [], red: [] };
+const rnd = a => (Math.random() - .5) * a;
+
+function tic() {
+  const o = ESC[esc];
+  for (const k of ['cpu', 'temp', 'w', 'ram', 'gpu', 'gput']) s[k] += (o[k] - s[k]) * .35 + rnd(k == 'cpu' ? 14 : k == 'w' ? 6 : 2);
+  s.cpu = Math.max(2, Math.min(100, s.cpu)); s.fan = o.fan + rnd(40);
+  for (const k of ['disco', 'libre', 'dtemp', 'vram']) s[k] = o[k];
+  s.baja = Math.max(0, Math.random() < .15 ? 400 + rnd(600) : 4 + rnd(6)); s.sube = Math.max(0, 3 + rnd(4));
+  H.cpu.push(s.cpu); H.temp.push(s.temp); H.ram.push(s.ram); H.gpu.push(s.gpu); H.disco.push(Math.random() < .1 ? 60 : 4 + rnd(6)); H.red.push(Math.min(100, s.baja / 8));
+  for (const k in H) if (H[k].length > 60) H[k].shift();
+  pintar();
+}
+
+/* ---- Diagnóstico: reglas que cruzan datos ---- */
+function diagnostico() {
+  const h = [];
+  if (s.temp >= 85 && s.w < 90) h.push({ n: 'crit', mod: 'cpu', t: 'Refrigeración de la CPU insuficiente', corto: 'Refrigeración insuficiente',
+    que: `El procesador está a ${s.temp.toFixed(0)} °C consumiendo solo ${s.w.toFixed(0)} W. Con ese consumo, un equipo sano ronda los 45–60 °C. Cerca de 100 °C el procesador se frena solo y el equipo va más lento.`,
+    chips: [`${s.temp.toFixed(0)} °C`, `${s.w.toFixed(0)} W`, `Ventilador ${s.fan.toFixed(0)} rpm (alto)`, 'Uso ' + s.cpu.toFixed(0) + ' %'],
+    hacer: ['Limpia el polvo del disipador y del ventilador.', 'Comprueba que el disipador está bien sujeto a la placa.', 'Si tiene más de 3–4 años, cambia la pasta térmica.'] });
+  if (s.libre < 25) h.push({ n: s.libre < 12 ? 'crit' : 'warn', mod: 'disco', t: 'El disco del sistema se está llenando', corto: 'Poco espacio libre',
+    que: `Quedan ${s.libre.toFixed(1).replace('.',',')} GB en C:. Por debajo del 10 % Windows no puede actualizarse bien y el disco SSD rinde menos.`,
+    chips: [`${s.libre.toFixed(1).replace('.',',')} GB libres`, `${s.disco} % usado`],
+    hacer: ['Abre «Liberar espacio» de Windows.', 'Mueve descargas y vídeos al disco F: (379 GB libres).'] });
+  if (s.dtemp >= 65) h.push({ n: 'warn', mod: 'disco', t: 'El disco del sistema está caliente', corto: 'Disco caliente',
+    que: `El NVMe marca ${s.dtemp} °C. A partir de 70 °C reduce su velocidad para protegerse.`,
+    chips: [`${s.dtemp} °C`], hacer: ['Mejora el flujo de aire de la caja.', 'Valora un disipador para el NVMe.'] });
+  if (s.ram >= 70) h.push({ n: 'warn', mod: 'ram', t: 'Memoria con poco margen', corto: 'Memoria alta',
+    que: `Hay un ${s.ram.toFixed(0)} % de memoria en uso. El mayor consumidor es vmware-vmx (3,3 GB).`,
+    chips: [`${s.ram.toFixed(0)} % en uso`], hacer: ['Cierra las máquinas virtuales que no uses.'] });
+  return h;
+}
+const niv = (h, m) => h.filter(x => x.mod == m).reduce((a, x) => x.n == 'crit' || a == 'crit' ? 'crit' : 'warn', 'ok');
+const peor = h => h.some(x => x.n == 'crit') ? 'crit' : h.length ? 'warn' : 'ok';
+const causa = (h, m) => (h.find(x => x.mod == m) || {}).corto;
+const vel = v => v >= 1024 ? (v / 1024).toFixed(1).replace('.',',') + ' MB/s' : v.toFixed(0) + ' KB/s';
+
+function aro(p, txt, u, tam = 50) {
+  const r = tam / 2 - 4, c = 2 * Math.PI * r;
+  return `<svg class="aro" width="${tam}" height="${tam}" viewBox="0 0 ${tam} ${tam}"><circle cx="${tam / 2}" cy="${tam / 2}" r="${r}" fill="none" stroke="#2a323d" stroke-width="5"/>
+  <circle class="p" cx="${tam / 2}" cy="${tam / 2}" r="${r}" fill="none" stroke="var(--c)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - Math.min(1, p / 100))}" transform="rotate(-90 ${tam / 2} ${tam / 2})"/>
+  <text x="50%" y="${u ? 49 : 54}%" text-anchor="middle" dominant-baseline="middle">${txt}</text>${u ? `<text class="u" x="50%" y="74%" text-anchor="middle">${u}</text>` : ''}</svg>`;
+}
+function spark(d, max = 100) {
+  if (d.length < 2) return '<svg class="spark"></svg>';
+  const pts = d.map((v, i) => `${(200 - (d.length - 1 - i) * 200 / 59).toFixed(2)},${(19 - Math.min(1, v / max) * 17).toFixed(2)}`);
+  return `<svg class="spark" viewBox="0 0 200 20" preserveAspectRatio="none"><polygon points="${pts[0].split(',')[0]},20 ${pts.join(' ')} 200,20" fill="var(--c)" opacity=".16"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--c)" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+/* ---- Widgets ---- */
+function widgetA(h) {
+  const g = peor(h), f = (m, t, aroHtml, v, hist, sub, max) => { const n = niv(h, m), c = causa(h, m);
+    return `<div class="fila ${n}" data-ir="${c ? 'diag' : 'res'}">${aroHtml}<div><div class="cab"><span class="t">${t}</span><span class="v num">${v}</span></div>
+    ${c ? `<div class="causa">▲ ${c} · ver qué hacer</div>` : spark(hist, max)}${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`; };
+  const cal = s.temp >= 85;
+  return `<div class="wA"><div class="estado ${g}"><i></i>${g == 'ok' ? 'Todo en orden' : g == 'crit' ? 'Requiere atención' : 'Conviene revisar'}<span>${h.length ? h.length + (h.length > 1 ? ' avisos' : ' aviso') : 'sin avisos'}</span></div>
+  ${f('cpu', 'CPU', cal ? aro(s.temp, s.temp.toFixed(0), '°C') : aro(s.cpu, s.cpu.toFixed(0), '%'), cal ? `uso ${s.cpu.toFixed(0)} %` : `${s.temp.toFixed(0)} °C`, H.cpu)}
+  ${f('ram', 'MEMORIA', aro(s.ram, s.ram.toFixed(0), '%'), `${(s.ram * .318).toFixed(1).replace('.',',')} / 31,8 GB`, H.ram)}
+  ${f('gpu', 'GPU', aro(s.gpu, s.gpu.toFixed(0), '%'), `${s.gput.toFixed(0)} °C`, H.gpu, 'VRAM 1,3 / 15,7 GB')}
+  ${f('disco', 'DISCO C:', aro(s.disco, s.disco, '%'), `${String(s.libre).replace(".",",")} GB libres`, H.disco)}
+  ${f('red', 'RED', `<svg class="aro" width="50" height="50"><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" style="font-size:18px;fill:var(--mut)">⇅</text></svg>`, '↓ ' + vel(s.baja), H.red, '↑ ' + vel(s.sube))}
+  </div>`;
+}
+function widgetB(h) {
+  const sg = (m, t, v, p) => `<div class="seg ${niv(h, m)}" data-ir="${causa(h, m) ? 'diag' : 'res'}"><div class="m"><i style="height:${p}%"></i></div><div><div class="t">${t}</div><div class="v num">${v}</div></div></div>`;
+  const c = h[0];
+  return `<div><div class="wB">${sg('cpu', 'CPU', s.temp.toFixed(0) + '°', s.temp)}${sg('ram', 'RAM', s.ram.toFixed(0) + '%', s.ram)}${sg('gpu', 'GPU', s.gput.toFixed(0) + '°', s.gput)}${sg('disco', 'C:', s.disco + '%', s.disco)}${sg('red', 'RED', '↓' + vel(s.baja), Math.min(100, s.baja / 8))}</div>
+  ${c ? `<div><div class="wBaviso" data-ir="diag"><b>▲ ${c.corto}</b> ${c.chips[0]} · ver qué hacer</div></div>` : ''}</div>`;
+}
+function widgetC(h) {
+  // El foco es siempre lo que más atención necesita; si nada falla, la temperatura de la CPU.
+  const c = h[0], m = c ? c.mod : 'cpu', n = c ? c.n : 'ok';
+  const F = { cpu: [s.temp, s.temp.toFixed(0) + '°', 'CPU'], disco: [s.disco, s.disco + '%', 'DISCO C:'], ram: [s.ram, s.ram.toFixed(0) + '%', 'MEMORIA'] }[m];
+  const r = 66, L = 2 * Math.PI * r * .75;
+  const cas = (mm, t, v, u, hist) => `<div class="cas ${niv(h, mm)}" data-ir="res"><div class="t">${t}</div><div class="v num">${v}<small> ${u}</small></div>${spark(hist)}</div>`;
+  return `<div class="wC"><div class="foco ${n}" data-ir="${c ? 'diag' : 'res'}"><svg width="160" height="150" viewBox="0 0 160 160"><g transform="rotate(135 80 80)">
+  <circle cx="80" cy="80" r="${r}" fill="none" stroke="#2a323d" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L} 999"/>
+  <circle class="arco" cx="80" cy="80" r="${r}" fill="none" stroke="var(--c)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L} 999" stroke-dashoffset="${L * (1 - Math.min(1, F[0] / 100))}"/></g></svg>
+  <div class="c"><div class="g num">${F[1]}</div><div class="l">${F[2]}</div><div class="e">${c ? '▲ ' + c.corto : 'Todo en orden'}</div></div></div>
+  <div class="cuad">${cas('cpu', 'CPU', s.cpu.toFixed(0), '%', H.cpu)}${cas('ram', 'MEMORIA', s.ram.toFixed(0), '%', H.ram)}${cas('gpu', 'GPU', s.gput.toFixed(0), '°C', H.gpu)}${cas('disco', 'DISCO C:', String(s.libre).replace('.',','), 'GB', H.disco)}</div>
+  <div class="red"><span class="num">↓ ${vel(s.baja)}</span><svg><line x1="0" y1="7" x2="100%" y2="7"/></svg><span class="num">↑ ${vel(s.sube)}</span></div></div>`;
+}
+const NOTAS = {
+  A: 'A · Columna. La más parecida a la actual, pero con estado general arriba, el dato crítico en el anillo (temperatura en vez de uso) y la causa escrita en el bloque afectado.',
+  B: 'B · Píldora. Mínima, para dejar pegada a un borde de la pantalla. El aviso aparece debajo solo cuando hace falta.',
+  C: 'C · Instrumentos. Un indicador grande que siempre muestra lo que más atención necesita; el resto, en casillas pequeñas.',
+};
+
+/* ---- Panel ---- */
+function nav(h) {
+  const it = (id, t, v, m) => `<a class="${pag == id ? 'on' : ''} ${m ? niv(h, m) : ''}" data-ir="${id}"><i ${id == 'diag' ? `class="${peor(h)}" style="background:var(--c)"` : ''}></i>${t}<span class="num">${v}</span></a>`;
+  return `<div class="marca">${aro(70, '', '', 22).replace('stroke-width="5"', 'stroke-width="3"').replace('stroke-width="5"', 'stroke-width="3"')} Monitor PC</div>
+  ${it('diag', 'Diagnóstico', h.length || '✓')}${it('res', 'Resumen', '')}<hr>
+  ${it('cpu', 'CPU', s.temp.toFixed(0) + ' °C', 'cpu')}${it('mem', 'Memoria', s.ram.toFixed(0) + ' %', 'ram')}${it('gpu', 'GPU', s.gput.toFixed(0) + ' °C', 'gpu')}${it('alm', 'Almacenamiento', s.disco + ' %', 'disco')}${it('red', 'Red', '↓ ' + vel(s.baja), 'red')}<hr>${it('his', 'Historial', '')}${it('aj', 'Ajustes', '')}`;
+}
+function pagDiag(h) {
+  const g = peor(h);
+  return `<div class="heroe ${g}"><div class="ico">${g == 'ok' ? '✓' : '▲'}</div><div><h1>${g == 'ok' ? 'Tu equipo está en buen estado' : g == 'crit' ? 'Tu equipo requiere atención' : 'Hay algo que conviene revisar'}</h1>
+  <p>${h.length ? h.length + ' hallazgo' + (h.length > 1 ? 's' : '') + ' · revisado ahora mismo' : 'No se ha detectado ningún problema · revisado ahora mismo'}</p></div></div>
+  ${h.map(x => `<div class="hall ${x.n}"><h3>${x.t} <em>${x.n == 'crit' ? 'Crítico' : 'Aviso'}</em></h3><p>${x.que}</p><div class="chips">${x.chips.map(c => `<span class="num">${c}</span>`).join('')}</div>
+  <div class="q">Qué hacer</div><ol>${x.hacer.map(a => `<li>${a}</li>`).join('')}</ol></div>`).join('')}
+  <div class="titulo" style="margin-top:6px">Comprobado y correcto</div><div class="bien">
+  ${[['cpu', 'Temperatura de la CPU', s.temp.toFixed(0) + ' °C'], ['ram', 'Memoria con margen', s.ram.toFixed(0) + ' %'], ['gpu', 'Tarjeta gráfica', s.gput.toFixed(0) + ' °C'], ['disco', 'Disco del sistema', String(s.libre).replace('.',',') + ' GB libres'], ['x', 'Salud de los discos', '90–96 %'], ['x', 'Conexión de red', '1 Gb/s']]
+    .filter(b => niv(h, b[0]) == 'ok').map(b => `<div>${b[1]}<small class="num">${b[2]}</small></div>`).join('')}</div>`;
+}
+function pagRes(h) {
+  const t = (m, tit, g, u, d, hist) => `<div class="${niv(h, m)}"><div class="titulo">${tit}</div><div class="g num">${g}<small> ${u}</small></div><div class="d">${causa(h, m) ? '<b style="color:var(--c)">▲ ' + causa(h, m) + '</b>' : d}</div>${spark(hist)}</div>`;
+  return `<div class="tar">${t('cpu', 'CPU', s.temp.toFixed(0), '°C', `uso ${s.cpu.toFixed(0)} % · ${s.w.toFixed(0)} W`, H.temp)}${t('ram', 'Memoria', s.ram.toFixed(0), '%', `${(s.ram * .318).toFixed(1).replace('.',',')} de 31,8 GB`, H.ram)}
+  ${t('gpu', 'GPU', s.gpu.toFixed(0), '%', `${s.gput.toFixed(0)} °C · VRAM 8 %`, H.gpu)}${t('disco', 'Disco C:', s.disco, '%', `${String(s.libre).replace(".",",")} GB libres`, H.disco)}</div>
+  <div class="hall ok"><h3>Resto de secciones</h3><p>CPU, Memoria, GPU, Almacenamiento, Red, Historial y Ajustes seguirían este mismo estilo. En la maqueta solo están hechas Diagnóstico y Resumen.</p></div>`;
+}
+
+function pintar() {
+  const h = diagnostico();
+  document.getElementById('widget').innerHTML = { A: widgetA, B: widgetB, C: widgetC }[prop](h);
+  document.getElementById('notaW').textContent = NOTAS[prop];
+  document.getElementById('nav').innerHTML = nav(h);
+  document.getElementById('cuerpo').innerHTML = pag == 'diag' ? pagDiag(h) : pagRes(h);
+  for (const [id, v] of [['gProp', prop], ['gEsc', esc]]) document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v == v));
+}
+document.addEventListener('click', e => {
+  const ir = e.target.closest('[data-ir]'); if (ir) { pag = ir.dataset.ir == 'diag' ? 'diag' : 'res'; pintar(); return; }
+  const b = e.target.closest('.grupo button'); if (!b) return;
+  if (b.parentElement.id == 'gProp') prop = b.dataset.v;
+  else if (b.parentElement.id == 'gEsc') { esc = b.dataset.v; Object.assign(s, ESC[esc]); }
+  else if (b.dataset.c) { document.documentElement.style.setProperty('--ac', b.dataset.c); document.querySelectorAll('.muestra').forEach(m => m.classList.toggle('on', m == b)); }
+  pintar();
+});
+document.getElementById('gAc').insertAdjacentHTML('beforeend', ACENTOS.map((c, i) => `<button class="muestra ${i ? '' : 'on'}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join(''));
+for (let i = 0; i < 40; i++) tic();
+setInterval(tic, 1000);
+</script>
+</body>
+</html>
