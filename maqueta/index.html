@@ -120,9 +120,9 @@ svg.spark{display:block;width:100%;height:20px;margin-top:3px}
 @keyframes baja{from{opacity:0;transform:translateY(-8px)}}
 @keyframes resp{0%,100%{opacity:.75;border-color:#7f8c9d}50%{opacity:1;border-color:var(--ac);box-shadow:0 0 12px color-mix(in srgb,var(--ac) 35%,transparent)}}
 @keyframes brilla{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
-.wx{position:relative;width:468px;max-width:100%;padding:8px 26px 0;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
+.wx{position:relative;width:440px;max-width:100%;padding:8px 0 0 26px;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
 .bx{display:flex;align-items:center;gap:2px;height:40px;padding:0 6px 0 30px;background:rgba(17,21,27,.95);border:1px solid var(--line);border-radius:19px}
-.bx.cd{padding-right:30px}
+.bx.sinorbe{padding-left:8px}
 .wx.ab .bx{border-radius:16px 16px 0 0;border-bottom-color:transparent}
 .o{position:absolute;top:4px;width:48px;height:48px;border-radius:50%;background:#171b22;border:1.3px solid var(--bo,var(--line));display:grid;place-items:center;cursor:pointer;z-index:2;padding:0}
 .o.izq{left:0}.o.der{right:0}
@@ -200,7 +200,7 @@ svg.gr{display:block;width:100%;height:50px;margin:10px 0 4px}
   <div class="col">
     <div class="titulo">Widget de escritorio</div>
     <div id="widget"></div>
-    <div class="nota" style="max-width:468px">Izquierda: temperatura de la CPU. Derecha: escudo de Torvix. Con Torvix instalado muestra su estado; sin él es un hueco discontinuo con «+» que respira despacio y, al pulsarlo, abre la tarjeta con «Descargar Torvix». Usa los botones «Torvix» de arriba para ver cada estado.</div>
+    <div class="nota" style="max-width:440px">El escudo de Torvix es el círculo principal, a la izquierda. Con Torvix instalado muestra su estado; sin él es un hueco discontinuo con «+» que respira despacio y, al pulsarlo, abre la tarjeta con «Descargar Torvix». La temperatura de la CPU va junto a su uso, como en la GPU. Usa los botones «Torvix» de arriba para ver cada estado.</div>
   </div>
   <div class="col" style="flex:1;min-width:320px">
     <div class="titulo">Panel</div>
@@ -307,7 +307,7 @@ function orbeTv(h) {
   const tit = { ok: 'Torvix: protección activa', crit: 'Torvix: protección parada. Clic para ver qué hacer', warn: 'Torvix: actualizando firmas', sin: 'Torvix no está instalado. Clic para completar tu equipo' }[k];
   const fill = k === 'sin' ? 'none' : 'color-mix(in srgb,var(--c) 18%,transparent)';
   const cl = k === 'sin' ? 'ok' : k;
-  return `<button class="o der tv ${k}" data-tab="tv" title="${tit}">${SHIELD('', fill).replace('%MARCA%', MARCA[k]).replace('<svg ', k === 'sin' ? '<svg style="--c:#8a97a8" ' : '<svg ')}${k === 'sin' ? '<span class="mas1">+</span>' : ''}</button>`;
+  return `<button class="o izq tv ${k}" data-tab="tv" title="${tit}">${SHIELD('', fill).replace('%MARCA%', MARCA[k]).replace('<svg ', k === 'sin' ? '<svg style="--c:#8a97a8" ' : '<svg ')}${k === 'sin' ? '<span class="mas1">+</span>' : ''}</button>`;
 }
 function widget(h) {
   const g = peor(h), nt = s.temp >= 85 ? 'crit' : s.temp >= 75 ? 'warn' : 'ok';
@@ -317,8 +317,8 @@ function widget(h) {
     <text x="50%" y="46%" text-anchor="middle" dominant-baseline="middle">${s.temp.toFixed(0)}°</text><text class="u" x="50%" y="68%" text-anchor="middle">CPU</text></svg></button>`;
   const sg = (m, t, v, extra, p) => `<div class="sg ${niv(h, m)} ${abierto && tab == m ? 'on' : ''}" data-tab="${m}"><div class="t">${t}</div><div class="v num">${v}${extra ? `<small>${extra}</small>` : ''}</div><div class="ln"><i ${an('ln' + m, 'width', p.toFixed(0) + '%')}></i></div></div>`;
   const fr = !abierto && h.length ? `<div class="fr ${h[0].n}" data-ir="diag"><b>▲ ${h[0].corto}</b><span>${h[0].chips.slice(0, 2).join(' · ')}</span><u>Qué hacer ›</u></div>` : '';
-  return `<div class="wx ${abierto ? 'ab' : ''}">${izq}${orbeTv(h)}<div class="bx ${tv === 'oculto' ? '' : 'cd'}">
-  ${sg('cpu', 'CPU', s.cpu.toFixed(0) + '%', '', s.cpu)}
+  return `<div class="wx ${abierto ? 'ab' : ''}">${orbeTv(h)}<div class="bx ${tv === 'oculto' ? 'sinorbe' : ''}">
+  ${sg('cpu', 'CPU', s.cpu.toFixed(0) + '%', s.temp.toFixed(0) + '°', s.cpu)}
   ${sg('ram', 'RAM', s.ram.toFixed(0) + '%', '', s.ram)}
   ${sg('gpu', 'GPU', s.gpu.toFixed(0) + '%', s.gput.toFixed(0) + '°', s.gpu)}
   ${sg('disco', 'DISCO', s.disco + '%', '', s.disco)}
